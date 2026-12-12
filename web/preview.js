@@ -1,0 +1,83 @@
+// Orthographic, depth-tested software preview of the same mesh that is
+// exported. It also works when the embedding browser disables WebGL.
+export function preview(canvas, mesh, angle = 21, tilt = 36) {
+  const W = canvas.width,
+    H = canvas.height;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const image = ctx.createImageData(W, H),
+    rgb = image.data;
+  const depth = new Float32Array(W * H).fill(-Infinity);
+  const { positions: p, normals, colors, indices } = mesh;
+  const points = new Float32Array(p.length),
+    shades = new Uint8ClampedArray(p.length);
+  const ca = Math.cos((angle * Math.PI) / 180),
+    sa = Math.sin((angle * Math.PI) / 180);
+  const ct = Math.cos((tilt * Math.PI) / 180),
+    st = Math.sin((tilt * Math.PI) / 180);
+  const gamma = Uint8Array.from({ length: 256 }, (_, i) =>
+    Math.round((i <= 0.8 ? (12.92 * i) / 255 : 1.055 * (i / 255) ** (1 / 2.4) - 0.055) * 255)
+  );
+  let x0 = Infinity,
+    x1 = -Infinity,
+    y0 = Infinity,
+    y1 = -Infinity;
+  for (let k = 0, j = 0; k < p.length; k += 3, j += 4) {
+    const right = ca * p[k] + sa * p[k + 2],
+      forward = ca * p[k + 2] - sa * p[k];
+    const down = st * forward - ct * p[k + 1];
+    points[k] = right;
+    points[k + 1] = down;
+    points[k + 2] = ct * forward + st * p[k + 1];
+    x0 = Math.min(x0, right);
+    x1 = Math.max(x1, right);
+    y0 = Math.min(y0, down);
+    y1 = Math.max(y1, down);
+    const light = Math.max(
+      0.31,
+      0.43 + 0.84 * (-0.52 * normals[k] + 0.69 * normals[k + 1] - 0.5 * normals[k + 2])
+    );
+    for (let c = 0; c < 3; c++) shades[k + c] = gamma[colors[j + c]] * light + Math.max(0, 1 - light) * c * 9;
+  }
+  const scale = Math.min((W * 0.956) / (x1 - x0), (H * 0.925) / (y1 - y0));
+  for (let k = 0; k < points.length; k += 3) {
+    points[k] = W / 2 + (points[k] - (x0 + x1) / 2) * scale;
+    points[k + 1] = H / 2 + (points[k + 1] - (y0 + y1) / 2) * scale;
+  }
+  for (let q = 0; q < rgb.length; q += 4) {
+    rgb[q] = 238;
+    rgb[q + 1] = 239;
+    rgb[q + 2] = 230;
+    rgb[q + 3] = 255;
+  }
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i] * 3,
+      b = indices[i + 1] * 3,
+      c = indices[i + 2] * 3;
+    const ax = points[a],
+      ay = points[a + 1],
+      bx = points[b],
+      by = points[b + 1],
+      cx = points[c],
+      cy = points[c + 1];
+    const determinant = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (Math.abs(determinant) < 0.00001) continue;
+    const left = Math.ceil(Math.min(ax, bx, cx)),
+      right = Math.floor(Math.max(ax, bx, cx));
+    const top = Math.ceil(Math.min(ay, by, cy)),
+      bottom = Math.floor(Math.max(ay, by, cy));
+    for (let y = top; y <= bottom; y++)
+      for (let x = left; x <= right; x++) {
+        const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / determinant;
+        const v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / determinant;
+        const w = 1 - u - v;
+        if (Math.min(u, v, w) < -1e-6) continue;
+        const z = u * points[a + 2] + v * points[b + 2] + w * points[c + 2],
+          index = y * W + x;
+        if (z <= depth[index]) continue;
+        depth[index] = z;
+        for (let f = 0; f < 3; f++)
+          rgb[index * 4 + f] = u * shades[a + f] + v * shades[b + f] + w * shades[c + f];
+      }
+  }
+  ctx.putImageData(image, 0, 0);
+}

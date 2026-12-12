@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Kóta" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <desc>Ukážkový terénny rez. Nepoužívajte na navigáciu. Example cross section for analysis only.</desc>
+  </metadata>
+  <rte>
+    <name>Kóta · Test 03</name>
+    <rtept lat="49.1535666" lon="20.0799068"/>
+    <rtept lat="49.1498706" lon="20.0900357"/>
+    <rtept lat="49.1545924" lon="20.1087095"/>
+    <rtept lat="49.1521255" lon="20.1297086"/>
+  </rte>
+</gpx>

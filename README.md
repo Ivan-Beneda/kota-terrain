@@ -1,0 +1,52 @@
+# Kóta
+
+**Výškové profily Vysokých Tatier v slovenčine a angličtine.** Presuňte bod v grafe a nájdite ho na reliéfe. Nakreslite vlastný rez alebo otvorte lokálny záznam GPX. Výstupom môže byť tabuľka, terénna karta na A4 alebo priestorový model.
+
+[Slovenské rozhranie](https://ivan-beneda.vezen.chatgpt.site/play/kota-terrain/?lang=sk) · [English interface](https://ivan-beneda.vezen.chatgpt.site/play/kota-terrain/?lang=en) · [Ukážkový GPX](docs/example.gpx) · [Mobil](docs/phone.webp) · [3D náhľad](docs/model.webp)
+
+![Kóta s profilom medzi Kriváňom a Gerlachovským štítom, vrstvami reliéfu a čiarou rezu](docs/preview.webp)
+
+[DMR 5.0 © ÚGKK SR](https://www.skgeodesy.sk/geoportal/zbgis/lls/poskytovanie/) · [Geografické názvy © GKÚ Bratislava](https://www.skgeodesy.sk/geoportal-en/inspire/download-services/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kóta používa výrez, vybrané názvy, vlastné farby, tieňovanie, vrstevnice a odvodené profily.
+
+## Vyskúšajte
+
+1. **Porovnajte dĺžky.** Ukážka Kriváň – Gerlachovský štít meria 12,90 km v pôdoryse a približne 14,72 km po modelovanom povrchu. Prepnutie na sklon zafarbí svahy podľa uhla v stupňoch. Pri značke v grafe čítate pozdĺžny sklon v percentách.
+2. **Nakreslite rez.** Zvoľte **Nový rez**, vyznačte aspoň dva body a potvrďte **Hotovo**. Kliknutím na úsečku vložíte ďalší bod. Vrchol presuniete ťahaním. Kým zmenu nepotvrdíte, môžete ju vrátiť alebo zrušiť celý návrh.
+3. **Otvorte [skúšobný súbor](docs/example.gpx).** Obsahuje štyri vytvorené body bez výšok. Kóta ich odčíta z modelu a získa približne 3,86 km dlhý rez. Vlastný GPX môžete aj presunúť na plochu aplikácie. Viac úsekov sa vyberá jednotlivo.
+4. **Vyberte výstup.** CSV obsahuje súradnice, vzdialenosti, výšky a sklon. Tlač ponúka celú mapu, grafickú mierku, profil a hodnoty v štvrtinách rezu. V 3D náhľade otočte terén, nastavte rozstup siete a stiahnite GLB.
+
+**Použitie má svoje hranice.** Pracovné rezy spájajú body priamkami aj cez nepriechodné svahy. Neslúžia na navigáciu ani geodetické meranie. Raster pokrýva približne 11,78 × 7,17 km. Mimo výrezu zobrazí Kóta približný pôdorys a profil, ak má každý bod záznamu vlastnú výšku.
+
+## Súkromie a ovládanie
+
+- Záznam ostáva v pamäti otvorenej stránky. Aplikácia nepoužíva polohu zariadenia, analytiku ani databázu. Nové načítanie zahodí súbor a úpravy. Pri zdieľaní CSV a výtlačku počítajte s tým, že môžu odhaliť trasu. GLB vždy obsahuje iba verejný výrez terénu.
+- Prijíma GPX 1.0 a 1.1 v UTF-8 do 6 MiB, najviac 40 000 bodov a 512 použiteľných úsekov. Limit výpočtu je 120 000 vzoriek. Upravovať možno rezy vo výreze do 1 200 vrcholov. Po úprave sa výšky odvádzajú z DMR.
+- V grafe fungujú šípky, Shift pre väčšie kroky a Home či End pre konce. Na mape použite `+`, `−` a `0`. Pri kreslení šípky posúvajú krížik, Enter pridáva bod, medzerník presúva vybraný bod, Delete ho odoberie, Ctrl+Z vráti krok a Escape zruší návrh.
+
+## Lokálne spustenie
+
+Stačí Node.js 24 alebo novší. Spustenie webu nevyžaduje inštaláciu balíkov, prístupové kľúče ani pripojenie k mapovej službe.
+
+```sh
+node server.mjs
+```
+
+Otvorte [slovenskú verziu](http://127.0.0.1:4205/?lang=sk) alebo [anglickú verziu](http://127.0.0.1:4205/?lang=en). Premenná `PORT` mení lokálny port. Testy a nástroje na prípravu dát majú samostatné závislosti.
+
+[Postup a licencie](docs/METHOD.md) · [Testy a reprodukcia](docs/TESTS.md)
+
+## English
+
+Kóta is a bilingual terrain profiler built around a real High Tatras elevation crop. Move along the profile, draw or edit a section, or inspect a local GPX. The map shows **terrain inclination in degrees**. The cursor reports **grade along the selected line in percent**. The horizontal distance and the sampled three-dimensional length are reported separately.
+
+Run `node server.mjs` with Node.js 24+, then open [the English page](http://127.0.0.1:4205/?lang=en). The server exposes the flat `web/` directory. For static hosting, serve its contents together under one HTTPS origin, with JavaScript module and web worker support. Use `?lang=sk` or `?lang=en`. See [hosting, methodology and licences](docs/METHOD.md) and [verification](docs/TESTS.md).
+
+Try [the included synthetic GPX route](docs/example.gpx). Imported tracks stay in page memory. Segments remain separate. Outside the crop, all points must carry heights. A GPX export from another app can use an unknown vertical datum. Avoid combining such heights with Bpv measurements without checking the reference system.
+
+**These sections can cross impassable terrain. Do not use for navigation or surveying.** CSV exposes coordinates, and the printout includes the line geometry. The model export contains only the public terrain.
+
+---
+
+Nezávislý projekt. Pri implementácii, príprave podkladov, testovaní a dokumentácii pomáhal OpenAI Codex. Kóta nie je oficiálnou službou poskytovateľov údajov.
+
+Independent project developed with OpenAI Codex assistance in implementation, data preparation, verification and documentation. No endorsement by the data providers is implied.

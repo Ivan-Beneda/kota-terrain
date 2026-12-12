@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="sk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#153a33" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Kóta · Profil terénu</title>
+    <link rel="icon" href="./kota.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./kota.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <main id="app">
+      <div class="screen">
+        <header>
+          <div class="bar wrap">
+            <h1><img src="./kota.svg" width="46" height="40" alt="" />Kóta</h1>
+            <span class="subtitle" data-en="Terrain profiles">Profily terénu</span>
+            <button id="help" class="quiet" data-icon="help" data-label="Pomoc a zdroje|Help and sources">
+              <span data-en="Help">Pomoc</span>
+            </button>
+            <div class="languages" role="group" data-label="Jazyk|Language">
+              <button lang="sk" id="sk" aria-pressed="true" aria-label="SK · Slovenčina">SK</button>
+              <button lang="en" id="en" aria-pressed="false" aria-label="EN · English">EN</button>
+            </div>
+            <input type="file" id="file" accept=".gpx,application/gpx+xml" hidden />
+            <button id="open" class="gold" data-icon="open" disabled>
+              <span data-en="Open GPX">Otvoriť GPX</span>
+            </button>
+          </div>
+        </header>
+        <div id="status" role="status" aria-atomic="true"></div>
+        <div class="sr" id="speak" aria-live="polite" aria-atomic="true"></div>
+        <div class="wrap">
+          <p id="pending" data-en="Preparing the Tatra relief…">Pripravujem reliéf Tatier…</p>
+          <noscript
+            >Na výpočet profilu je potrebný JavaScript. Enable JavaScript for the interactive
+            profile.</noscript
+          >
+          <div id="workspace" hidden>
+            <section id="atlas" data-label="Mapa a vrstvy|Map and layers">
+              <div id="viewport">
+                <canvas
+                  id="map"
+                  tabindex="0"
+                  role="application"
+                  aria-describedby="map-hint"
+                  data-label="Mapa terénu|Terrain map"
+                ></canvas>
+                <canvas id="map-marker" aria-hidden="true"></canvas>
+                <div id="layers" class="toolbox" role="group" data-label="Podklad mapy|Base layer">
+                  <button id="relief" data-icon="peaks" aria-pressed="true">
+                    <span data-en="Relief">Reliéf</span>
+                  </button>
+                  <button id="slope" data-icon="slope" aria-pressed="false">
+                    <span data-en="Slope">Sklon</span>
+                  </button>
+                </div>
+                <div id="zoom" class="toolbox" role="group" data-label="Mierka mapy|Map scale">
+                  <button id="in" data-icon="plus" data-label="Priblížiť|Zoom in"></button>
+                  <button id="out" data-icon="minus" data-label="Oddialiť|Zoom out"></button>
+                  <button id="fit" data-icon="fit" data-label="Celý výrez|Fit entire area"></button>
+                </div>
+                <div id="probe" hidden></div>
+              </div>
+              <div class="key">
+                <span id="legend"
+                  ><span id="start"></span
+                  ><canvas id="swatches" width="260" height="16" aria-hidden="true"></canvas
+                  ><span id="end"></span
+                ></span>
+                <label
+                  ><input id="iso" type="checkbox" checked /><span data-en="Contours 100 m"
+                    >Vrstevnice 100 m</span
+                  ></label
+                >
+                <label><input id="labels" type="checkbox" checked /><span data-en="Names">Názvy</span></label>
+                <span id="outside" hidden data-en="Outside the model · approximate plan view of the GPX track"
+                  >Mimo modelu · približný pôdorys trasy z GPX</span
+                >
+              </div>
+              <p
+                id="map-hint"
+                class="sr"
+                data-en="Use arrows to move along the profile or pan at higher zoom. While editing, use arrows to position the crosshair, Enter to add a point, Delete to remove the selected point and Escape to cancel."
+              >
+                Šípkami prejdete profil alebo pri priblížení posuniete mapu. Pri úprave šípkami nastavte
+                kurzor, Enter pridá bod, Delete odstráni vybraný bod a Escape zruší úpravy.
+              </p>
+            </section>
+            <section id="inspector" aria-labelledby="region">
+              <div class="heading">
+                <h2 id="region">Vysoké Tatry</h2>
+                <span id="dataset">DMR 5.0 · 8 m · Bpv</span>
+              </div>
+              <div id="picker">
+                <label for="path" class="caption" data-en="Cross section">Terénny rez</label>
+                <div class="track-row">
+                  <select id="path"></select>
+                  <button
+                    id="reverse"
+                    data-icon="arrow"
+                    data-label="Otočiť smer rezu|Reverse direction"
+                  ></button>
+                </div>
+                <div id="recorded" hidden>
+                  <div id="record-info"></div>
+                  <select id="source" data-label="Zdroj výšok|Elevation source">
+                    <option value="dem" data-en="Terrain · DMR 5.0">Terén · DMR 5.0</option>
+                    <option value="file" data-en="Recorded · GPX">Záznam · GPX</option>
+                  </select>
+                  <button id="forget" data-icon="x" data-label="Zavrieť súbor GPX|Close GPX file"></button>
+                </div>
+                <div id="draw-actions">
+                  <button id="new" data-icon="new" class="primary">
+                    <span data-en="Draw section">Nový rez</span>
+                  </button>
+                  <button id="edit" data-icon="pencil"><span data-en="Edit">Upraviť</span></button>
+                </div>
+              </div>
+              <div id="editor" hidden>
+                <h3 data-en="Edit cross section">Úprava rezu</h3>
+                <p
+                  data-en="Add points on the map or on a line. Drag to move them. Heights come from the terrain."
+                >
+                  Body pridajte na mape alebo priamo na čiare. Presúvajte ich ťahaním. Výšky sa určia z
+                  terénu.
+                </p>
+                <div id="vertices">
+                  <button id="prev" data-icon="prev" data-label="Predchádzajúci bod|Previous vertex"></button>
+                  <span id="vertex" role="status"></span>
+                  <button id="next" data-icon="next" data-label="Ďalší bod|Next vertex"></button>
+                  <button
+                    id="delete"
+                    data-icon="trash"
+                    data-label="Odobrať vybraný bod|Remove selected vertex"
+                  ></button>
+                  <button id="undo" data-icon="undo" data-label="Krok späť|Undo"></button>
+                </div>
+                <div class="editor-buttons">
+                  <button id="done" class="primary" data-icon="done">
+                    <span data-en="Apply">Hotovo</span>
+                  </button>
+                  <button id="cancel" data-icon="x"><span data-en="Cancel">Zrušiť</span></button>
+                </div>
+              </div>
+              <dl id="totals">
+                <div>
+                  <dt data-en="Horizontal">Pôdorysná dĺžka</dt>
+                  <dd id="distance"></dd>
+                </div>
+                <div>
+                  <dt id="surface-label" data-en="Along the surface">Dĺžka po povrchu</dt>
+                  <dd id="surface"></dd>
+                </div>
+                <div>
+                  <dt data-icon="up"><span data-en="Ascent">Stúpanie</span></dt>
+                  <dd id="gain"></dd>
+                </div>
+                <div>
+                  <dt data-icon="down"><span data-en="Descent">Klesanie</span></dt>
+                  <dd id="loss"></dd>
+                </div>
+              </dl>
+              <div id="reading">
+                <div class="caption" data-icon="focus">
+                  <span data-en="Profile cursor">Bod na profile</span><strong id="chainage"></strong>
+                </div>
+                <div class="values"><b id="elevation"></b><span id="grade"></span></div>
+                <span id="coords"></span>
+              </div>
+              <div id="exports">
+                <button id="csv" data-icon="csv"><span>CSV</span></button>
+                <button id="print" data-icon="print"><span data-en="Print">Tlač</span></button>
+                <button id="model" data-icon="cube" class="ink">
+                  <span data-en="3D model">3D model</span>
+                </button>
+              </div>
+            </section>
+            <section id="graph" aria-labelledby="graph-title">
+              <div class="chart-head">
+                <h2 id="graph-title" data-en="Elevation profile">Výškový profil</h2>
+                <span id="sampling"></span>
+                <div id="extrema">
+                  <button
+                    id="lowest"
+                    data-icon="fall"
+                    data-label="Prejsť na najnižší bod|Jump to lowest point"
+                  ></button>
+                  <button
+                    id="highest"
+                    data-icon="rise"
+                    data-label="Prejsť na najvyšší bod|Jump to highest point"
+                  ></button>
+                </div>
+              </div>
+              <div class="chart">
+                <canvas
+                  id="chart"
+                  role="slider"
+                  data-label="Poloha na profile v metroch|Position along profile in metres"
+                  tabindex="0"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow="0"
+                  aria-describedby="chart-hint"
+                ></canvas>
+                <canvas id="marker" aria-hidden="true"></canvas>
+              </div>
+              <p
+                id="chart-hint"
+                class="sr"
+                data-en="Arrow keys move the cursor. Hold Shift to step faster. Home and End jump to each end."
+              >
+                Šípky posúvajú bod. Shift urýchli posun. Home a End presunú bod na začiatok a koniec profilu.
+              </p>
+            </section>
+          </div>
+          <footer>
+            <span id="credits"
+              >DMR 5.0 © ÚGKK SR · <span data-en="Names">Názvy</span> © GKÚ Bratislava ·
+              <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer"
+                >CC BY 4.0</a
+              ></span
+            >
+            <button id="sources" class="text-btn" data-en="Sources and method">Zdroje a postup</button>
+            <span data-en="Analytical sections only. Do not use for navigation."
+              >Pracovné rezy. Neslúžia na navigáciu.</span
+            >
+          </footer>
+        </div>
+        <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+        <div id="drop" hidden data-en="Drop one GPX file. It stays in this browser.">
+          Pustite jeden súbor GPX. Zostane v tomto prehliadači.
+        </div>
+      </div>
+      <section id="paper"></section>
+    </main>
+  </body>
+</html>

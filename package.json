@@ -1,0 +1,20 @@
+{
+  "name": "kota-terrain",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tatry v reliéfe. Priečne rezy, súkromné spracovanie GPX a export výškového modelu do GLB.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "playwright": "1.62.1"
+  }
+}
