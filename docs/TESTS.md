@@ -53,6 +53,15 @@ The verification environment used Node.js 24.22.3, Playwright 1.62.1, Microsoft 
 
 The browser tests include English and Slovak rendering, chart and map synchronization, layer and survey-point probing, zoom and pan, dragging and inserting vertices, keyboard-only creation, source selection, recorded and model heights, profile and GLB downloads, and a deliberately corrupted terrain response. The screenshots in this repository were captured from the running application.
 
+## Interval release check · 18 December 2026
+
+The same local commands under Node 24.22.3 and Edge 159.0.4402.55 passed 18 unit and service tests and 13 browser scenarios. This run checked the bundled raster digest, all three GLBs with the Khronos validator and the new interval calculations. The source archive was not downloaded again.
+
+- A separate enumeration of both sets of breakpoints for five widths matched the linear scan. For the first section at 1,000 m, the largest rise is +710.775 m and the largest drop is −629.631 m. Reversal exchanges them. These are numerical regression checks only.
+- Edge checked 1,000 m of selected CSV with the exact two station columns, the A4 page count at 288, 390 and desktop widths, invalid input recovery, a decimal comma, restoring an interval after editing, and keyboard focus. The visible marker survives changes between recorded and model heights.
+- The [synthetic example](porovnanie.gpx) matched four points and yielded +4.0 m median difference. Opening a GPX does not automatically project it over the 3D model. Enabling that preview still produced byte-identical GLB downloads at the same spacing.
+- The 18 automated axe checks in the browser suite reported no violations. Additional local runs inspected the map, interval, GPX comparison and 3D controls in Slovak and English, including 288 and 375 px layouts. These checks cover selected interactions and do not certify accessibility or field accuracy.
+
 ## Independent numerical comparison
 
 [registration.py](../tools/registration.py) compares JavaScript coordinates to PROJ at **3,645** locations in both directions. A separate dense evaluation of the fitted polynomial differed from the chosen transform model by about 0.0000012 m at most. This measures the numerical fit only. The operation itself reports an accuracy of 1 m. The crop has an approximately 8 m sample interval. The local terrain survey, raster overview and heights introduce separate uncertainties.

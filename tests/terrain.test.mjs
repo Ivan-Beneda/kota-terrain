@@ -18,7 +18,7 @@ import {
   elevation,
 } from '../web/terrain.js';
 import { prepareSegment, spherical, readLocalFile, fileLimit } from '../web/gpx.js';
-import { section, at, nearest, locationOf, profileCSV } from '../web/profile.js';
+import { section, at, nearest, locationOf, profileCSV, interval, extremeWindows, compareHeights } from '../web/profile.js';
 import { paintRaster, isolines, slopeAt } from '../web/raster.js';
 import { camera, transform } from '../web/map.js';
 import { geometry, asGLB } from '../web/mesh.js';
@@ -287,4 +287,67 @@ test('flat public files below 3 MB, loopback HTTP read-only and no repository in
   ])
     assert.equal((await fetch(url + name)).status, 404);
   assert.equal((await fetch(url, { method: 'POST' })).status, 405);
+});
+
+test('Intervals retain interpolated boundaries, interior extrema, ascent, loss and CSV stationing', () => {
+  const path = [10, 30, 20, 25].map((z, i) => ({ x: i * 100 / dx, y: 1, z }));
+  const p = section(grid, path, { source: 'file' });
+  const result = interval(p, 50, 250);
+  close(result.gain, 12.5);
+  close(result.loss, 10);
+  close(result.net, 2.5);
+  close(result.grade, 1.25);
+  close(result.high.z, 30);
+  close(result.low.z, 20);
+  close(result.surface, Math.hypot(50, 10) + Math.hypot(100, 10) + Math.hypot(50, 2.5));
+  assert.equal(result.samples.length, 4);
+  const csv = profileCSV(result).trim().split('\r\n').map(line => line.split(','));
+  assert.equal(csv[0][5], 'interval_distance_m');
+  assert.equal(csv[1][0], '50.000');
+  assert.equal(csv[1][5], '0.000');
+  assert.equal(csv.at(-1)[0], '250.000');
+  assert.equal(csv.at(-1)[5], '200.000');
+  for (const [a, b] of [[-1, 200], [2, 1], [1, 1], [100, 301], [NaN, 1], [0, Infinity]])
+    assert.equal(interval(p, a, b), null);
+  const whole = interval(p, 0, p.length);
+  for (const key of ['gain', 'loss', 'surface']) close(whole[key], p[key]);
+});
+
+test('Linear window search agrees with all breakpoint pairs, including off-grid optima and reversal', () => {
+  const p = section(grid, predefined(0));
+  for (const width of [25, 100, 256.75, 1000, 10000]) {
+    const values = p.samples.flatMap(({d}) => [d, d - width])
+      .filter(x => x >= 0 && x + width <= p.length)
+      .map(x => at(p, x + width).z - at(p, x).z);
+    const best = extremeWindows(p, width);
+    close(best.rise?.net ?? 0, Math.max(0, ...values));
+    close(best.fall?.net ?? 0, Math.min(0, ...values));
+  }
+  const best = extremeWindows(p, 1000);
+  close(best.rise.net, 710.774851, 1e-5);
+  close(best.fall.net, -629.631224, 1e-5);
+  close(best.fall.from, 5609.61828, 1e-5);
+  const rev = extremeWindows(section(grid, [...predefined(0)].reverse()), 1000);
+  close(rev.rise.net, -best.fall.net);
+  close(rev.fall.net, -best.rise.net);
+  close(rev.fall.from, p.length - best.rise.to);
+  for (const width of [NaN, 0, -1, 1e9]) assert.equal(extremeWindows(p, width), null);
+  const constant = [{ x: 300, y: 300, z: 1200 },{ x: 415, y: 300, z: 1200 }];
+  const flat = section(grid, constant, { source: 'file' });
+  assert.deepEqual(extremeWindows(flat, 100), { rise: null, fall: null });
+});
+
+test('GPX comparison uses only observed elevations at matched vertices, independent of sampling density', () => {
+  const path = predefined(0).slice(0, 5).map((p, i) => ({ ...p, z: i === 4 ? null : elevation(grid, p.x, p.y) + [-5, 6, 8, 9][i] }));
+  const dem = section(grid, path);
+  const recorded = section(grid, path.slice(0, 4), { source: 'file' });
+  const a = compareHeights(grid, dem, path);
+  const b = compareHeights(grid, recorded, path.slice(0, 4));
+  assert.equal(a.pairs.length, 4);
+  assert.deepEqual(a, b);
+  close(a.largest.d, dem.anchors[3]);
+  close(a.median, 7);
+  close(compareHeights(grid, dem, path, interval(dem, 1, dem.length)).median, 8);
+  assert.equal(compareHeights(grid, dem, path, interval(dem, 10, 11)), null);
+  assert.equal(compareHeights(grid, { ...dem, local: false }, path), null);
 });

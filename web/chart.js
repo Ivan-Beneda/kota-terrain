@@ -17,7 +17,7 @@ function line(c, a, b, x, y) {
   c.lineTo(x, y);
   c.stroke();
 }
-export function paintChart(canvas, profile, print) {
+export function paintChart(canvas, profile, print, selection) {
   const { ctx: c, w, h } = context(canvas, print);
   const compact = w < 530;
   c.save();
@@ -128,6 +128,36 @@ export function paintChart(canvas, profile, print) {
       c.arc(x(d), y(samples[lo].z), 3, 0, Math.PI * 2);
       c.fill();
       c.stroke();
+    }
+  }
+  if (selection) {
+    const start = x(selection.from), end = x(selection.to);
+    c.fillStyle = 'rgba(248,247,239,.58)';
+    c.fillRect(left, top - 4, start - left, base - top + 4);
+    c.fillRect(end, top - 4, right - end, base - top + 4);
+    c.fillStyle = 'rgba(88,162,210,.16)';
+    c.fillRect(start, top - 4, end - start, base - top + 4);
+    c.save();
+    c.beginPath();
+    c.rect(start, top - 4, end - start, base - top + 6);
+    c.clip();
+    c.strokeStyle = '#09526b';
+    c.lineWidth = 2.4;
+    c.stroke(outline);
+    c.restore();
+    c.strokeStyle = c.fillStyle = '#09526b';
+    c.lineWidth = 1.6;
+    line(c, start, 8, end, 8);
+    for (const u of [start, end]) {
+      c.setLineDash([4, 3]);
+      line(c, u, 8, u, base);
+      c.setLineDash([]);
+      c.beginPath();
+      c.roundRect(u - 4.5, 2, 9, 13, 2);
+      c.fill();
+      c.fillStyle = '#fff';
+      c.fillRect(u - 0.75, 4, 1.5, 9);
+      c.fillStyle = '#09526b';
     }
   }
   c.restore();

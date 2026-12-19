@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Kóta" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <desc>Vytvorený príklad so zámernými výškovými rozdielmi. Synthetic offsets for testing. Do not use for navigation. DMR 5.0 © ÚGKK SR, rounded and modified, CC BY 4.0.</desc>
+    <link href="https://www.skgeodesy.sk/geoportal/zbgis/lls/poskytovanie/"><text>DMR 5.0</text></link>
+    <link href="https://creativecommons.org/licenses/by/4.0/"><text>CC BY 4.0</text></link>
+  </metadata>
+  <rte>
+    <name>Kóta · Modelové údaje</name>
+    <rtept lat="49.1535666" lon="20.0799068"><ele>1505.3</ele></rtept>
+    <rtept lat="49.1498706" lon="20.0900357"><ele>1978.5</ele></rtept>
+    <rtept lat="49.1545924" lon="20.1087095"><ele>2202.2</ele></rtept>
+    <rtept lat="49.1521255" lon="20.1297086"><ele>1892.9</ele></rtept>
+  </rte>
+</gpx>

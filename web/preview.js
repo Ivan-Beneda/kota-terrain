@@ -1,6 +1,41 @@
+import { cols, rows } from './terrain.js';
+
+// Temporary texture in DEM grid coordinates. It belongs to the viewer,
+// never to the geometry or the exported vertex colours.
+export function sectionInk({ path, selection, cursor }) {
+  const layer = document.createElement('canvas');
+  layer.width = cols;
+  layer.height = rows;
+  const c = layer.getContext('2d', { willReadFrequently: true });
+  c.translate(0.5, 0.5);
+  c.lineCap = c.lineJoin = 'round';
+  function stroke(points, colour, weight) {
+    c.beginPath();
+    for (const p of points) c.lineTo(p.x, p.y);
+    c.lineWidth = weight + 5;
+    c.strokeStyle = '#fffdf0';
+    c.stroke();
+    c.strokeStyle = colour;
+    c.lineWidth = weight;
+    c.stroke();
+  }
+  stroke(path, selection ? '#835645' : '#c52b0b', 6);
+  if (selection) stroke(selection.samples, '#035778', 10);
+  if (cursor) {
+    c.beginPath();
+    c.arc(cursor.x, cursor.y, 13, 0, Math.PI * 2);
+    c.fillStyle = '#fffdf0';
+    c.fill();
+    c.strokeStyle = '#c52b0b';
+    c.lineWidth = 6;
+    c.stroke();
+  }
+  return c.getImageData(0, 0, cols, rows).data;
+}
+
 // Orthographic, depth-tested software preview of the same mesh that is
 // exported. It also works when the embedding browser disables WebGL.
-export function preview(canvas, mesh, angle = 21, tilt = 36) {
+export function preview(canvas, mesh, angle = 21, tilt = 36, ink) {
   const W = canvas.width,
     H = canvas.height;
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -49,6 +84,7 @@ export function preview(canvas, mesh, angle = 21, tilt = 36) {
     rgb[q + 2] = 230;
     rgb[q + 3] = 255;
   }
+  const stride = (cols - 1) / mesh.step + 1;
   for (let i = 0; i < indices.length; i += 3) {
     const a = indices[i] * 3,
       b = indices[i + 1] * 3,
@@ -61,6 +97,12 @@ export function preview(canvas, mesh, angle = 21, tilt = 36) {
       cy = points[c + 1];
     const determinant = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
     if (Math.abs(determinant) < 0.00001) continue;
+    const au = (indices[i] % stride) * mesh.step,
+      av = Math.floor(indices[i] / stride) * mesh.step;
+    const bu = (indices[i + 1] % stride) * mesh.step,
+      bv = Math.floor(indices[i + 1] / stride) * mesh.step;
+    const cu = (indices[i + 2] % stride) * mesh.step,
+      cv = Math.floor(indices[i + 2] / stride) * mesh.step;
     const left = Math.ceil(Math.min(ax, bx, cx)),
       right = Math.floor(Math.max(ax, bx, cx));
     const top = Math.ceil(Math.min(ay, by, cy)),
@@ -77,6 +119,15 @@ export function preview(canvas, mesh, angle = 21, tilt = 36) {
         depth[index] = z;
         for (let f = 0; f < 3; f++)
           rgb[index * 4 + f] = u * shades[a + f] + v * shades[b + f] + w * shades[c + f];
+        if (ink) {
+          const column = Math.round(u * au + v * bu + w * cu);
+          const row = Math.round(u * av + v * bv + w * cv);
+          const pixel = (column + row * cols) * 4;
+          const alpha = ink[pixel + 3] / 255;
+          if (alpha)
+            for (let f = 0; f < 3; f++)
+              rgb[index * 4 + f] = (1 - alpha) * rgb[index * 4 + f] + alpha * ink[pixel + f];
+        }
       }
   }
   ctx.putImageData(image, 0, 0);

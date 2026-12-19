@@ -1,6 +1,6 @@
 import { t, num, distance } from './lang.js';
 import { geometry, asGLB } from './mesh.js';
-import { preview } from './preview.js';
+import { preview, sectionInk } from './preview.js';
 import { camera, paintMap } from './map.js';
 import { paintChart } from './chart.js';
 import { profileCSV, at } from './profile.js';
@@ -23,6 +23,8 @@ function help() {
  <section>
  <h3>${t('Ako preskúmať rez', 'Explore the section')}</h3>
  <p>${t('Prejdite po oranžovej čiare alebo grafe. Poloha, výška a sklon sa menia spolu. Tlačidlá s minimom a maximom vyberú krajné výšky. Voľne nad reliéfom ukážete výšku pod kurzorom. Mapu po priblížení presuňte ťahaním.', 'Move along the orange line or the chart. The marker, height and grade update together. Use the minimum and maximum buttons to jump to the extremes. Hover over the relief to probe a height. Drag the map to pan after zooming.')}</p>
+ <p>${t('Zmerať úsek vyberie okolie kurzora. Zadajte hranice v metroch od A, kliknite na bližší okraj v grafe alebo potiahnite cez graf. Enter pri ovládaní šípkami posunie bližší okraj. Escape vráti celý rez. Výber je modrý na mape aj v grafe.', 'Measure interval selects an area around the cursor. Enter distances in metres from A, click the chart to move the nearer boundary, or drag across it. With arrow keys, use Enter to adjust the nearer boundary. Escape restores the full section. The interval is blue on the map and chart.')}</p>
+ <p>${t('Najväčší nárast a pokles hľadajú na celom reze najväčší rozdiel koncových výšok na zvolenej vzdialenosti. Prevýšenie je výška na konci mínus výška na začiatku. Priemerný sklon ho delí vodorovnou dĺžkou. Stúpanie a klesanie v tabuľke počítajú aj malé zmeny medzi týmito bodmi.', 'Largest rise and drop search the full section for the largest endpoint differences over the chosen distance. Net change is end elevation minus start elevation. Average grade divides that difference by the horizontal span. The ascent and descent totals include the ups and downs in between.')}</p>
  <p>${t('Nový rez vytvoríte aspoň dvoma bodmi. Kliknutím na úsečku vložíte bod. Potiahnutím ho premiestnite. Pri úprave záznamu sa výšky odvodia z terénu. Ukážkové rezy spájajú body priamkami aj cez neschodné svahy. Neslúžia na navigáciu ani geodetické meranie.', 'Draw a new section using at least two points. Select a line to insert a vertex, then drag to move it. Editing a recording resamples the terrain. Examples connect points across slopes by straight lines, even where passage is impossible. Do not use for navigation or surveying.')}</p>
  </section>
  <details>
@@ -50,36 +52,48 @@ function help() {
  </details>`;
 }
 
-function modelContent() {
+function modelContent(overlay) {
   return `<canvas id="preview" width="1040" height="528" role="img" aria-label="${t('Priestorový náhľad Tatier', '3D preview of the Tatras')}"></canvas>
+ <div class="mesh-tools">
+ <label><input id="model-path" type="checkbox" ${overlay.visible ? 'checked' : ''}>
+ ${overlay.selection ? t('Rez a meraný úsek', 'Section and interval') : t('Rez na povrchu', 'Section on surface')}</label>
+ <div>
+ <button id="model-top">${t('Zhora', 'Top view')}</button>
+ <button id="model-reset">${t('Pôvodný pohľad', 'Reset view')}</button>
+ </div>
+ </div>
  <div class="angles">
- <label>${t('Otočenie', 'Yaw')} <input id="yaw" type="range" min="-180" max="180" value="21"></label>
- <label>${t('Náklon', 'Tilt')} <input id="tilt" type="range" min="10" max="90" value="36"></label>
+ <label>${t('Otočenie', 'Yaw')} <input id="yaw" type="range" min="-180" max="180" value="21"><span id="yaw-angle" aria-hidden="true"></span></label>
+ <label>${t('Náklon', 'Tilt')} <input id="tilt" type="range" min="10" max="90" value="36"><span id="tilt-angle" aria-hidden="true"></span></label>
  </div>
  <div class="resolution">
  <label for="resolution">${t('Rozstup siete', 'Grid spacing')}</label>
  <select id="resolution"><option value="8">≈ 64 m</option><option value="4" selected>≈ 32 m</option><option value="2">≈ 16 m</option></select>
  <span id="counts" role="status"></span>
  </div>
- <p>${t('Celý výrez Tatier bez trasy. Jednotka je meter. X smeruje na východ, Z na juh, Y nahor od 900 m Bpv. Farby sú uložené vo vrcholoch.', 'Entire Tatra crop without your track. Units are metres. X points east, Z south and Y up from 900 m Bpv. Colours are stored in the vertices.')}</p>
+ <p>${t('Čiara sleduje povrch siete. Časti za hrebeňom vidno zhora. GLB obsahuje celý výrez Tatier bez trasy. X smeruje na východ, Z na juh, Y nahor od 900 m Bpv. Jednotka je meter.', 'The line follows the mesh surface. Use Top view to see behind ridges. GLB contains the entire Tatra crop without your track. X points east, Z south and Y up from 900 m Bpv. Units are metres.')}</p>
  <div class="save-row">
   <small>DMR 5.0 © ÚGKK SR · CC BY 4.0</small>
   <button id="save-model" class="primary">${icon('download')}${t('Stiahnuť GLB', 'Download GLB')}</button>
  </div>`;
 }
 
-function connectModel(grid) {
+function connectModel(grid, overlay) {
   const yaw = dialog.querySelector('#yaw'),
     tilt = dialog.querySelector('#tilt');
   const canvas = dialog.querySelector('#preview'),
     step = dialog.querySelector('#resolution');
-  let queued, mesh;
+  let queued, mesh, ink;
+  const painted = dialog.querySelector('#model-path');
   function draw() {
     queued = 0;
-    if (!dialog.open) return;
+    if (!dialog.open || !canvas.isConnected) return;
+    dialog.querySelector('#yaw-angle').textContent = yaw.value + '°';
+    dialog.querySelector('#tilt-angle').textContent = tilt.value + '°';
     yaw.setAttribute('aria-valuetext', yaw.value + '°');
     tilt.setAttribute('aria-valuetext', tilt.value + '°');
-    preview(canvas, mesh, Number(yaw.value), Number(tilt.value));
+    if (painted.checked && !ink) ink = sectionInk(overlay);
+    preview(canvas, mesh, Number(yaw.value), Number(tilt.value), painted.checked ? ink : null);
   }
   function schedule() {
     if (!queued) queued = requestAnimationFrame(draw);
@@ -104,7 +118,14 @@ function connectModel(grid) {
     schedule();
   };
   canvas.onlostpointercapture = () => (drag = null);
-  yaw.oninput = tilt.oninput = schedule;
+  yaw.oninput = tilt.oninput = painted.onchange = schedule;
+  for (const [id, a, t] of [['model-top', 0, 90], ['model-reset', 21, 36]]) {
+    dialog.querySelector('#' + id).onclick = () => {
+      yaw.value = a;
+      tilt.value = t;
+      schedule();
+    };
+  }
   step.onchange = prepare;
   dialog.querySelector('#save-model').onclick = () => {
     download(asGLB(mesh), 'model/gltf-binary', 'kota-tatry-' + mesh.step * 8 + 'm.glb');
@@ -140,7 +161,7 @@ if (window.frameElement) {
   for (const event of ['scroll', 'resize'])
     window.parent.addEventListener(event, () => align(), { passive: true });
 }
-dialog.addEventListener('close', () => dialog.replaceChildren());
+dialog.addEventListener('close', () => { if (!dialog.open) dialog.replaceChildren(); });
 function show(title, contents, kind) {
   dialog.className = kind;
   dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${title}</h2><button id="close" autofocus aria-label="${t('Zavrieť', 'Close')}">${icon('x')}</button></div><div class="dialog-body">${contents}</div>`;
@@ -149,10 +170,10 @@ function show(title, contents, kind) {
   dialog.scrollTop = 0;
   align(true);
 }
-export function openPanel(kind, grid) {
+export function openPanel(kind, grid, overlay) {
   if (kind === 'model') {
-    show(t('Model Tatier', 'Tatra model'), modelContent(), 'model');
-    connectModel(grid);
+    show(t('Model Tatier', 'Tatra model'), modelContent(overlay), 'model');
+    connectModel(grid, overlay);
   } else {
     show(t('Ako pracovať s Kótou', 'Using Kóta'), help(), 'help');
     for (const detail of dialog.querySelectorAll('details')) detail.ontoggle = () => align();
@@ -164,6 +185,45 @@ export function openPanel(kind, grid) {
     }
   }
 }
+export function comparePanel(comparison, selected, jump) {
+  const { pairs, median, largest } = comparison;
+  const signed = n => (n >= 0.05 ? '+' : '') + num(Math.abs(n) < 0.05 ? 0 : n, 1) + ' m';
+  const rows = [...pairs].sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).slice(0, 6);
+  const scope = selected ? distance(selected.from) + ' → ' + distance(selected.to) : t('Celý rez', 'Full section');
+  show(
+    t('Výšky GPX a DMR', 'GPX and DEM heights'),
+    `
+ <p>${scope} · ${t('Spoločné body', 'Matched points')} <b>${num(pairs.length)}</b></p>
+ <p class="difference-summary">${t('Medián rozdielu', 'Median difference')} <strong>${signed(median)}</strong></p>
+ <p>${t('Od každej zaznamenanej výšky GPX odčítame výšku modelu DMR 5.0 na tom istom mieste. Kladné číslo znamená vyšší údaj v zázname.', 'We subtract the DMR 5.0 terrain height at each recorded point from its GPX height. A positive value means the recording is higher.')}</p>
+ <h3>${t('Najväčšie rozdiely', 'Largest differences')}</h3>
+ <p>${t('Vyberte vzdialenosť od A a nájdite bod v profile.', 'Choose a distance from A to locate the point on the profile.')}</p>
+ <table class="differences">
+   <thead><tr><th scope="col">${t('Od A', 'From A')}</th><th scope="col">GPX</th><th scope="col">${t('DMR', 'DEM')}</th><th scope="col">${t('Rozdiel', 'Difference')}</th></tr></thead>
+   <tbody>${rows.map((p, i) => {
+     const fraction = Math.abs(p.diff) / (Math.abs(largest.diff) || 1);
+     return '<tr><th scope="row"><button class="text-btn" data-pair="' + i + '">' + distance(p.d) +
+       '</button></th><td>' + num(p.gpx, 1) + ' m</td><td>' + num(p.dem, 1) +
+       ' m</td><td>' + signed(p.diff) +
+       '<svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><path stroke="#bccbc4" d="M0 3H100 M50 0V6"/>' +
+       '<path stroke="' + (p.diff < 0 ? '#943117' : '#09526b') +
+       '" stroke-width="4" d="M50 3h' + (Math.sign(p.diff) * fraction * 50) +
+       '"/></svg></td></tr>';
+   }).join('')}</tbody>
+ </table>
+ <p>${t('Model používa Bpv a rozstup približne 8 m. Výškový systém súboru nepoznáme. Rozdiel môže súvisieť aj s posunom polohy na strmom svahu alebo s výškou snímača. Podľa týchto čísel nemožno určiť presnosť zariadenia.', 'The model uses Bpv heights and approximately 8 m spacing. The GPX vertical datum is unknown. A position offset on a steep slope or the height of the sensor can also contribute. These numbers cannot establish device accuracy.')}</p>
+ <p>${copyright()}</p>`,
+    'comparison'
+  );
+  for (const button of dialog.querySelectorAll('[data-pair]')) {
+    button.onclick = () => {
+      const row = rows[Number(button.dataset.pair)];
+      dialog.close();
+      jump(row.d);
+    };
+  }
+}
+
 export function csvPanel(profile) {
   const text =
     profile.source === 'dem'
@@ -176,13 +236,14 @@ export function csvPanel(profile) {
     t('Export profilu', 'Export profile'),
     `
  <p>${t('Počet vzoriek', 'Samples')} · ${num(profile.samples.length)} · UTF-8 · CSV</p>
- <p>${t('Súbor obsahuje súradnice celej čiary vo WGS 84, vzdialenosti, výšky a pozdĺžny sklon. Pri zdieľaní môže odhaliť vašu polohu.', 'The file contains WGS 84 coordinates of the entire line, distances, heights and grade. Sharing it could disclose your location.')}</p>
+ ${profile.from != null ? '<p><b>' + distance(profile.from) + ' → ' + distance(profile.to) + '</b> · ' + t('Len vybraný úsek. Prvý stĺpec meria od A, interval_distance_m od začiatku výberu.', 'Selected interval only. The first column measures from A, interval_distance_m from the start of the selection.') + '</p>' : ''}
+ <p>${t('Súbor obsahuje súradnice WGS 84, vzdialenosti, výšky a pozdĺžny sklon. Pri zdieľaní môže odhaliť vašu polohu.', 'The file contains WGS 84 coordinates, distances, heights and grade. Sharing it could disclose your location.')}</p>
  <p>${text}</p>
  <button id="save-csv" class="primary">${icon('download')}${t('Stiahnuť CSV', 'Download CSV')}</button>`,
     'csv'
   );
   dialog.querySelector('#save-csv').onclick = () => {
-    download(profileCSV(profile), 'text/csv;charset=UTF-8', 'kota-profile.csv');
+    download(profileCSV(profile), 'text/csv;charset=UTF-8', profile.from != null ? 'kota-interval.csv' : 'kota-profile.csv');
     dialog.close();
   };
 }
@@ -193,6 +254,9 @@ export function printCard(options, profile, title) {
     output.textContent = t('Na tlač dokončite rez.', 'Finish the section before printing.');
     return;
   }
+  const section = profile;
+  const selected = options.interval;
+  if (selected) profile = selected;
   const source =
     profile.source === 'dem'
       ? 'DMR 5.0 · Bpv · ≈8 m'
@@ -208,7 +272,11 @@ export function printCard(options, profile, title) {
     [t('Minimum', 'Minimum'), num(profile.low.z) + ' m'],
     [t('Maximum', 'Maximum'), num(profile.high.z) + ' m'],
   ];
-  const points = [0, 0.25, 0.5, 0.75, 1].map((f) => at(profile, f * profile.length));
+  const points = [0, 0.25, 0.5, 0.75, 1].map((f) => at(section, (selected?.from ?? 0) + f * profile.length));
+  const subtitle = selected
+    ? t('Úsek od A', 'Interval from A') + ' · ' + num(profile.from, 2) + ' → ' + num(profile.to, 2) +
+      ' m · Δ ' + num(profile.net, 1) + ' m · ' + t('priem. sklon ', 'avg. grade ') + num(profile.grade, 1) + ' %'
+    : '';
   const row = (heading, render) =>
     `<tr><th scope="row">${heading}</th>${points.map((p) => `<td>${render(p)}</td>`).join('')}</tr>`;
   const layer = options.mode === 'slope' ? t('Sklon svahu 0 – 75°+', 'Slope 0–75°+') : t('Reliéf', 'Relief');
@@ -218,12 +286,13 @@ export function printCard(options, profile, title) {
   output.innerHTML = `<div class="paper-head"><h2>Kóta · ${title}</h2><b>${source}</b></div>
  <canvas id="p-map"></canvas>
  <div class="paper-head"><span>${mapLabel}</span><span>${options.local ? 'EPSG:8353 · Vysoké Tatry' : t('Vzdialenosti po guli', 'Spherical distances')}</span></div>
+ ${selected ? '<b class="paper-range">' + subtitle + '</b>' : ''}
  <dl>${values.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
  <canvas id="p-chart"></canvas>
  <table>
- <thead><tr><th>${t('Poloha na reze', 'Section point')}</th><th>A</th><th>25 %</th><th>50 %</th><th>75 %</th><th>B</th></tr></thead>
+ <thead><tr><th>${t('Poloha na reze', 'Section point')}</th><th>${selected ? '0 %' : 'A'}</th><th>25 %</th><th>50 %</th><th>75 %</th><th>${selected ? '100 %' : 'B'}</th></tr></thead>
  <tbody>
- ${row(t('Vzdialenosť', 'Distance'), (p) => distance(p.d))}
+ ${row(t('Od A', 'From A'), (p) => distance(p.d))}
  ${row(t('Výška', 'Height'), (p) => num(p.z, 1) + ' m')}
  ${row(t('Sklon', 'Grade'), (p) => num(Math.abs(p.grade) < 0.05 ? 0 : p.grade, 1) + ' %')}
  </tbody>
@@ -236,5 +305,5 @@ export function printCard(options, profile, title) {
     { ...options, view: camera(options.local, options.path), editing: false },
     { w: 874, h: 532, ratio: 2 }
   );
-  paintChart(output.querySelector('#p-chart'), profile, { w: 860, h: 173, ratio: 2 });
+  paintChart(output.querySelector('#p-chart'), section, { w: 860, h: 173, ratio: 2 }, selected);
 }

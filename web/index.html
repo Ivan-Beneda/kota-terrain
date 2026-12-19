@@ -112,6 +112,7 @@
                   </select>
                   <button id="forget" data-icon="x" data-label="Zavrieť súbor GPX|Close GPX file"></button>
                 </div>
+                <button id="compare" hidden></button>
                 <div id="draw-actions">
                   <button id="new" data-icon="new" class="primary">
                     <span data-en="Draw section">Nový rez</span>
@@ -182,6 +183,12 @@
               <div class="chart-head">
                 <h2 id="graph-title" data-en="Elevation profile">Výškový profil</h2>
                 <span id="sampling"></span>
+                <button id="measure" aria-expanded="false" aria-controls="range-form" hidden>
+                  <svg viewBox="0 0 24 20" class="icon" aria-hidden="true">
+                    <path d="M3 3v14M21 3v14M3 10h18M8 7v3m4-5v5m4-3v3"/>
+                  </svg>
+                  <span data-en="Measure interval">Zmerať úsek</span>
+                </button>
                 <div id="extrema">
                   <button
                     id="lowest"
@@ -195,6 +202,19 @@
                   ></button>
                 </div>
               </div>
+              <form id="range-form" hidden novalidate>
+                <div class="stations">
+                  <label><span data-en="From (m)">Od (m)</span><input id="from-m" inputmode="decimal" autocomplete="off" spellcheck="false" /></label>
+                  <label><span data-en="To (m)">Po (m)</span><input id="to-m" inputmode="decimal" autocomplete="off" spellcheck="false" /></label>
+                  <button type="submit" class="primary" data-en="Apply">Použiť</button>
+                </div>
+                <div id="range-stats" role="status"></div>
+                <button type="button" id="whole" data-icon="x"><span data-en="Full section">Celý rez</span></button>
+                <p id="range-invalid" role="alert"></p>
+                <p id="range-instructions" data-en="Enter distances from A or tap the chart to move the nearer boundary. CSV and print statistics follow the interval.">
+                  Zadajte vzdialenosti od A alebo kliknutím do grafu posuňte bližší okraj. CSV a tlačené hodnoty platia pre výber.
+                </p>
+              </form>
               <div class="chart">
                 <canvas
                   id="chart"
@@ -208,12 +228,20 @@
                 ></canvas>
                 <canvas id="marker" aria-hidden="true"></canvas>
               </div>
+              <div id="trends" hidden>
+                <label for="span-m" data-en="Height change over">Zmena výšky na</label>
+                <select id="span-m"></select>
+                <button id="rise" data-icon="up"></button>
+                <button id="fall" data-icon="down"></button>
+                <span id="level" hidden data-en="No net change">Bez výškovej zmeny</span>
+              </div>
               <p
                 id="chart-hint"
                 class="sr"
-                data-en="Arrow keys move the cursor. Hold Shift to step faster. Home and End jump to each end."
+                data-en="Arrow keys move the cursor. Shift speeds up. Home and End jump to either end. In interval mode, Enter moves the nearer boundary. Escape restores the full section."
               >
                 Šípky posúvajú bod. Shift urýchli posun. Home a End presunú bod na začiatok a koniec profilu.
+                Pri meraní Enter posunie bližší okraj výberu, Escape obnoví celý rez.
               </p>
             </section>
           </div>

@@ -113,6 +113,87 @@ export function nearest(profile, x, y) {
   return { d, gap: Math.sqrt(square) };
 }
 
+// Distances stay in the coordinate system of the original section. Preserve
+// interior samples so cutting a line cannot silently smooth its ascent.
+export function interval(profile, from, to) {
+  if (!profile || !Number.isFinite(from) || !Number.isFinite(to) ||
+      from < 0 || to > profile.length || to - from < 0.01 - 1e-9) return null;
+  const start = at(profile, from), end = at(profile, to);
+  const samples = [start];
+  let gain = 0, loss = 0, surface = 0, low = start, high = start;
+  const visit = p => {
+    const prev = samples.at(-1), dz = p.z - prev.z;
+    surface += Math.hypot(dz, p.d - prev.d);
+    if (dz > 0) gain += dz;
+    else loss -= dz;
+    if (p.z < low.z) low = p;
+    if (p.z > high.z) high = p;
+    samples.push(p);
+  };
+  for (const p of profile.samples) {
+    if (p.d >= to) break;
+    if (p.d > from) visit(p);
+  }
+  visit(end);
+  const length = to - from, net = end.z - start.z;
+  return { from, to, length, gain, loss, surface, low, high, net, grade: 100 * net / length,
+    samples, source: profile.source, local: profile.local };
+}
+
+// The fixed-width difference z(s + w) - z(s) is linear between events.
+// Its extrema occur when either end meets a sample. Two monotone passes
+// cover every event without rounding to a grid or searching all pairs.
+export function extremeWindows(profile, width) {
+  if (!profile || !Number.isFinite(width) || width < 0.01 || width > profile.length) return null;
+  const { samples, length } = profile;
+  const best = { rise: null, fall: null };
+  function track(from, to, net) {
+    if (Math.abs(net) < 1e-8) return;
+    const sign = Math.sign(net), key = net > 0 ? 'rise' : 'fall', current = best[key];
+    const improvement = current && sign * (net - current.net);
+    if (!current || improvement > 1e-8 || (Math.abs(improvement) <= 1e-8 && from < current.from))
+      best[key] = { from, to, net };
+  }
+  for (const direction of [1, -1]) {
+    let i = 1;
+    for (const p of samples) {
+      const d = p.d + direction * width;
+      if (d < 0) continue;
+      if (d > length) break;
+      while (i < samples.length - 1 && samples[i].d < d) i++;
+      const a = samples[i - 1], b = samples[i];
+      const z = a.z + (b.z - a.z) * ((d - a.d) / (b.d - a.d));
+      if (direction > 0) track(p.d, d, z - p.z);
+      else track(d, p.d, p.z - z);
+    }
+  }
+  return best;
+}
+
+// Only real GPX vertices have a value from the recording. Compare the DEM
+// at these locations without treating interpolated points as observations.
+export function compareHeights(grid, profile, path, selection) {
+  if (!grid || !profile?.local || profile.anchors.length !== path.length) return null;
+  const from = selection?.from ?? 0, to = selection?.to ?? profile.length;
+  const pairs = [];
+  let largest;
+  for (let i = 0; i < path.length; i++) {
+    const point = path[i], d = profile.anchors[i];
+    if (d < from || d > to || !Number.isFinite(point.z)) continue;
+    if (i && d === profile.anchors[i - 1]) continue;
+    const dem = elevation(grid, point.x, point.y);
+    const diff = point.z - dem;
+    const pair = { d, dem, gpx: point.z, diff };
+    pairs.push(pair);
+    if (!largest || Math.abs(diff) > Math.abs(largest.diff)) largest = pair;
+  }
+  if (!pairs.length) return null;
+  const values = pairs.map(p => p.diff).sort((a, b) => a - b);
+  const n = values.length;
+  const median = (values[Math.floor((n - 1) / 2)] + values[Math.floor(n / 2)]) / 2;
+  return { pairs, median, largest };
+}
+
 export function profileCSV(profile) {
   const h = profile.source === 'dem' ? 'height_Bpv_m' : 'height_GPX_m';
   const terrain = profile.source === 'dem';
@@ -122,12 +203,14 @@ export function profileCSV(profile) {
     'distance_m,' +
       h +
       ',grade_pct,latitude_WGS84,longitude_WGS84' +
+      (profile.from != null ? ',interval_distance_m' : '') +
       (profile.local ? ',easting_8353_m,northing_8353_m' : '') +
       (terrain ? ',source,licence' : ''),
   ];
   for (const p of profile.samples) {
     const { lon, lat } = locationOf(profile, p);
     const cells = [p.d.toFixed(3), p.z.toFixed(3), p.grade.toFixed(2), lat.toFixed(7), lon.toFixed(7)];
+    if (profile.from != null) cells.push((p.d - profile.from).toFixed(3));
     if (profile.local) {
       const pos = projected(p.x, p.y);
       cells.push(pos.east.toFixed(3), pos.north.toFixed(3));

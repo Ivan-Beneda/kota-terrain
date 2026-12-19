@@ -325,7 +325,7 @@ function placeNames(c, f, path, print) {
   c.restore();
 }
 
-function pathLine(c, f, path, editing, selected) {
+function pathLine(c, f, path, editing, selected, interval) {
   if (!path.length) return;
   c.save();
   const compact = f.w < 520;
@@ -341,8 +341,19 @@ function pathLine(c, f, path, editing, selected) {
   c.strokeStyle = 'rgba(255,253,237,.94)';
   c.stroke();
   c.lineWidth = compact ? 2.8 : 4;
-  c.strokeStyle = orange;
+  c.strokeStyle = interval ? '#90584b' : orange;
   c.stroke();
+  if (interval) {
+    const points = interval.samples;
+    c.beginPath();
+    for (const p of points) c.lineTo(f.x(p.x), f.y(p.y));
+    c.strokeStyle = paper;
+    c.lineWidth = compact ? 7 : 10;
+    c.stroke();
+    c.strokeStyle = '#09526b';
+    c.lineWidth = compact ? 4.2 : 6;
+    c.stroke();
+  }
   for (let i = 0; i < path.length; i++) {
     const p = path[i],
       x = f.x(p.x),
@@ -379,6 +390,19 @@ function pathLine(c, f, path, editing, selected) {
     c.fillStyle = paper;
     c.fillText(i === 0 ? 'A' : 'B', x, y + 0.4);
   }
+  if (interval) {
+    for (const p of [interval.samples[0], interval.samples.at(-1)]) {
+      if ([first, last].some(v => Math.hypot(p.x - v.x, p.y - v.y) * f.k < size + 8)) continue;
+      const x = f.x(p.x), y = f.y(p.y), r = compact ? 5 : 6;
+      c.beginPath();
+      c.roundRect(x - r, y - r, 2 * r, 2 * r, 2);
+      c.fillStyle = '#09526b';
+      c.fill();
+      c.strokeStyle = paper;
+      c.lineWidth = 2;
+      c.stroke();
+    }
+  }
   c.restore();
 }
 
@@ -396,7 +420,7 @@ export function paintMap(canvas, options, print) {
     if (iso) c.drawImage(layers.contours, ...args);
     if (labels) placeNames(c, f, path, print);
   }
-  pathLine(c, f, path, editing, selected);
+  pathLine(c, f, path, editing, selected, options.interval);
   scaleBar(c, f, local);
   north(c, f, local);
   c.restore();

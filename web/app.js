@@ -1,5 +1,6 @@
 import { bounds, sections, predefined, elevation, clip, inside } from './terrain.js';
-import { section, at, nearest, locationOf } from './profile.js';
+import { section, at, nearest, locationOf, interval } from './profile.js';
+import { measurements } from './measure.js';
 import { prepareSegment, readLocalFile } from './gpx.js';
 import { camera, prepareLayers, paintMap, paintCursor, legend } from './map.js';
 import { paintChart, paintProbe } from './chart.js';
@@ -42,6 +43,22 @@ let active,
 let noticeTimer,
   drawId = 0,
   busy = false;
+
+let selection = null, startOnChart = null;
+const measureUI = measurements({
+  cursor: () => d,
+  update(next, mid) {
+    selection = next;
+    totals();
+    draw();
+    position(mid, true);
+  },
+  jump(target) {
+    position(target, true);
+    chart.focus({ preventScroll: true });
+    $('graph').scrollIntoView({ block: 'nearest' });
+  },
+});
 
 function announce(message, problem = false) {
   const el = $('status');
@@ -86,6 +103,7 @@ function options() {
     iso: $('iso').checked,
     editing: !!edit,
     selected: edit?.selected,
+    interval: selection,
   };
 }
 function lineName(record) {
@@ -190,15 +208,16 @@ function totals() {
     $('done').disabled = !profile;
   }
   if (profile) {
-    measure($('distance'), profile.length);
-    measure($('surface'), profile.surface);
-    unit($('gain'), num(profile.gain), 'm');
-    unit($('loss'), num(profile.loss), 'm');
+    const scope = selection ?? profile;
+    measure($('distance'), scope.length);
+    measure($('surface'), scope.surface);
+    unit($('gain'), num(scope.gain), 'm');
+    unit($('loss'), num(scope.loss), 'm');
     $('sampling').textContent =
-      (profile.source === 'dem' ? 'DMR 5.0' : 'GPX') + ' · ' + pointCount(profile.samples.length);
+      (profile.source === 'dem' ? 'DMR 5.0' : 'GPX') + ' · ' + pointCount(scope.samples.length);
     for (const [id, p] of [
-      ['lowest', profile.low],
-      ['highest', profile.high],
+      ['lowest', scope.low],
+      ['highest', scope.high],
     ]) {
       const el = $(id);
       let label = el.querySelector('span');
@@ -210,6 +229,7 @@ function totals() {
     for (const id of ['distance', 'surface', 'gain', 'loss']) $(id).textContent = empty;
     $('sampling').textContent = '';
   }
+  measureUI.render(edit ? null : profile, selection, active, grid);
   $('extrema').hidden = !profile;
   $('reading').hidden = !profile;
   chart.setAttribute('aria-disabled', String(!profile));
@@ -265,7 +285,7 @@ function draw() {
   // Keep the last meaningful camera until the next visible resize.
   if (!active || !map.clientWidth || !map.clientHeight || !chart.clientWidth || !chart.clientHeight) return;
   drawMap();
-  layout = paintChart(chart, profile);
+  layout = paintChart(chart, profile, undefined, selection);
   position();
   frame();
 }
@@ -281,13 +301,15 @@ function refresh() {
   totals();
   draw();
 }
-function show(next, { keepView = false, cursor, nextProfile } = {}) {
+function show(next, { keepView = false, cursor, nextProfile, range } = {}) {
   const computed = nextProfile ?? section(grid, next.path, next);
   if (!keepView || next.local !== active?.local) view = camera(next.local, next.path);
   active = next;
   edit = null;
   if (active.type === 'custom') custom = active;
   profile = computed;
+  selection = range ? interval(profile, clip(range.from, 0, profile.length), clip(range.to, 0, profile.length)) : null;
+  startOnChart = null;
   d = cursor ?? profile.length * 0.386;
   $('probe').hidden = true;
   announce('');
@@ -308,7 +330,11 @@ function choose(id) {
 function reverse() {
   show(
     { ...active, path: [...active.path].reverse(), reversed: !active.reversed },
-    { keepView: true, cursor: profile.length - d }
+    {
+      keepView: true,
+      cursor: profile.length - d,
+      range: selection && { from: profile.length - selection.to, to: profile.length - selection.from },
+    }
   );
 }
 
@@ -328,8 +354,9 @@ function startEdit(blank) {
     selected: path.length - 1,
     history: [],
     crosshair: null,
-    original: { view: { ...view }, profile, d },
+    original: { view: { ...view }, profile, d, selection },
   };
+  selection = null;
   if (!active.local || blank) view = camera(true, path);
   profile = path.length > 1 ? section(grid, path) : null;
   d = 0;
@@ -340,12 +367,13 @@ function startEdit(blank) {
 }
 function cancel() {
   if (!edit) return;
-  ({ view, profile, d } = edit.original);
+  const button = edit.blank ? 'new' : 'edit';
+  ({ view, profile, d, selection } = edit.original);
   edit = null;
   pointer = null;
   announce('');
   refresh();
-  $('new').focus({ preventScroll: true });
+  $(button).focus({ preventScroll: true });
 }
 function finish() {
   if (!profile || !edit) return;
@@ -681,12 +709,19 @@ function language(key) {
 }
 function events() {
   for (const key of ['sk', 'en']) $(key).onclick = () => language(key);
-  for (const key of ['help', 'sources', 'model']) $(key).onclick = () => openPanel(key, grid);
+  for (const key of ['help', 'sources']) $(key).onclick = () => openPanel(key, grid);
+  $('model').onclick = () => {
+    if (!profile || !active.local || edit) return;
+    openPanel('model', grid, {
+      path: active.path, selection, cursor: at(profile, d),
+      visible: active.type !== 'file' && !active.private,
+    });
+  };
   $('path').onchange = (e) => choose(e.target.value);
   $('reverse').onclick = reverse;
   $('source').onchange = (e) => {
     try {
-      show({ ...active, source: e.target.value }, { keepView: true, cursor: d });
+      show({ ...active, source: e.target.value }, { keepView: true, cursor: d, range: selection });
     } catch (error) {
       e.target.value = active.source;
       report(error);
@@ -708,7 +743,7 @@ function events() {
   $('next').onclick = () => selectVertex(1);
   $('delete').onclick = remove;
   $('undo').onclick = undo;
-  $('csv').onclick = () => csvPanel(profile);
+  $('csv').onclick = () => csvPanel(selection ?? profile);
   $('print').onclick = () => window.print();
   window.addEventListener('beforeprint', () =>
     printCard(
@@ -770,12 +805,27 @@ function events() {
     if (e.isPrimary && e.button === 0) {
       chart.setPointerCapture(e.pointerId);
       graphMove(e);
+      startOnChart = selection ? { x: e.clientX, id: e.pointerId, d } : null;
     }
   };
   chart.onpointermove = graphMove;
+  chart.onpointerup = e => {
+    const start = startOnChart;
+    startOnChart = null;
+    if (!start || !selection || start.id !== e.pointerId || !layout) return;
+    graphMove(e);
+    if (Math.abs(e.clientX - start.x) < 6) return measureUI.moveBoundary(d);
+    const next = interval(profile, Math.min(start.d, d), Math.max(start.d, d));
+    if (next) {
+      selection = next;
+      totals();
+      draw();
+    }
+  };
+  chart.onpointercancel = chart.onlostpointercapture = () => { startOnChart = null; };
   chart.onkeydown = profileKey;
-  $('lowest').onclick = () => position(profile.low.d, true);
-  $('highest').onclick = () => position(profile.high.d, true);
+  $('lowest').onclick = () => position((selection ?? profile).low.d, true);
+  $('highest').onclick = () => position((selection ?? profile).high.d, true);
   window.addEventListener('keydown', (e) => {
     if (!edit || $('dialog').open) return;
     if (e.key === 'Escape') {
