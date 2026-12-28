@@ -65,7 +65,7 @@ python tools/check_tiles.py kota-738-185-253.zip kota-990-185-253.zip
 blender --background --factory-startup --disable-autoexec --python-exit-code 17 --python tools/check_glb.py -- kota-738-185-253.glb kota-990-185-253.glb
 ```
 
-See [measured differences and platform limits](TESTS.md). The editor settings above come from documentation and numerical checks. The Unity and Unreal import dialogs have not been tested for these files.
+See [measured differences and platform limits](TESTS.md). The [native importers and restart checks](ENGINES.md) verify the stored heights in Unity and Unreal. The manual import dialogs remain untested.
 
 ### Attribution
 

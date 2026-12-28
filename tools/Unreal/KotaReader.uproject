@@ -1,0 +1,14 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.9",
+  "Category": "Tools",
+  "Description": "Import the Kóta height map and check native Landscape samples.",
+  "Modules": [
+    { "Name": "KotaReader", "Type": "Editor", "LoadingPhase": "Default" }
+  ],
+  "Plugins": [
+    { "Name": "AndroidFileServer", "Enabled": false },
+    { "Name": "OpenImageDenoise", "Enabled": false },
+    { "Name": "NNEDenoiser", "Enabled": false }
+  ]
+}

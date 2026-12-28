@@ -1,0 +1,9 @@
+Binaries/
+Content/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.vcxproj*
+*.sln*
+*.user

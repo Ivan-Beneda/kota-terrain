@@ -10,6 +10,8 @@
 
 ## Od reliéfu k hernej scéne
 
+[Import do Unreal Engine 5.9 a Unity 6000.7](docs/ENGINES.md) zahŕňa spojenie susedných výrezov aj kontrolu po opätovnom otvorení. Unreal vytvorí mapu Landscape. Unity uloží samostatný TerrainData bez zmeny scény.
+
 V režime **3D výrez** si vyberte miesto, pripnite ho na porovnanie a presuňte rám o jednu spoločnú hranu. Na reliéfe môžete čítať výšku bodu aj jeho súradnice v scéne. Pri Popradskom plese má sklon pod 20° približne tretina vnútorných vzoriek. O jeden výrez na východ ich je pri rovnakom rozmere 12,7 %.
 
 - **Unreal Engine** používa mapu výšok PNG so 127, 253 alebo 505 vrcholmi na strane.
