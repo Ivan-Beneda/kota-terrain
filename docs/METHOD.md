@@ -94,6 +94,10 @@ The A4 field card fits the entire area, preserving the selected map layer, names
 
 The [interactive preview](../web/preview.js) projects those exact triangles orthographically, performs a per-pixel depth test and interpolates shaded vertex colours. It does not require WebGL.
 
+## 3D tiles · 28 December 2026
+
+[Tile methods, engine settings, limitations and source links](TILES.md) cover the separate 3D workspace. It uses the original pinned grid. The tile GLB contains the selected public samples at native overview spacing. The whole-region GLB and GPX behaviour above are unchanged. `?view=tile` opens the new workspace. Its canvas is ready when `#tile-block[data-state=ready]` is visible. The preview can temporarily subsample while turning or moving the selection. Export always uses the complete tile.
+
 ## Serving and embedding
 
 Serve every file directly inside `web/` at the same path prefix over HTTPS or loopback HTTP. Enable module scripts, `worker-src 'self'` and `connect-src 'self'`. Serve `.js` as JavaScript, `.bin` as `application/octet-stream`, `.woff2` as `font/woff2` and `.svg` as `image/svg+xml`. No backend API or secrets are needed.

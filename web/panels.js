@@ -20,6 +20,13 @@ export function download(body, type, name) {
 
 function help() {
   return `
+ <details id="tile-help">
+ <summary>${t('Výrez do 3D scény', 'A tile for a 3D scene')}</summary>
+ <p>${t('Na mape vyberte miesto alebo posuňte rám šípkami. Stĺpec a riadok sú indexy severozápadnej vzorky od nuly. Susedné výrezy majú spoločnú hranu. Mimo dát nemožno presunúť celý výrez.', 'Pick a place on the map or move the frame with the arrow keys. Column and row are zero-based indices of the north-west sample. Adjacent tiles share one edge. The full tile must fit inside the data.')}</p>
+ <p>${t('Na modeli menia šípky pohľad. Shift a šípky posúvajú vlajku po vzorkách. Home obnoví pohľad, End ukáže pôdorys. Page Up a Page Down vyberú najvyšší a najnižší bod. Prerušovaný krúžok označuje bod skrytý za terénom.', 'On the model, arrows turn the view. Shift and arrows move the flag between samples. Home resets the view and End shows a plan view. Page Up and Page Down select the highest and lowest samples. A dashed circle marks a point behind the terrain.')}</p>
+ <p>${t('Sklon je uhol svahu, meria sa v stupňoch. Na porovnanie si pripnite výrez a vyberte druhé miesto. Rozdiel vyjadruje zmenu podielu vzoriek pod zvolenou hranicou v percentuálnych bodoch. Podiel vzoriek nevyjadruje využiteľnú plochu.', 'Slope is the surface angle in degrees. Pin a tile and pick another area. The difference is the change in the share of samples below the chosen threshold, in percentage points. Sample share is not usable area.')}</p>
+ <p>${t('V časti Export terénu vyberte nástroj a rozlíšenie. ZIP obsahuje mapu výšok pre engine, dve vrstvy GeoTIFF a návod na import. Samostatný GLB obsahuje povrch vo farbách podľa výšky. Tiene, podstavec, vlajka a vrstevnice sú len v náhľade. Súkromný GPX sa do výrezu neprenáša.', 'Choose the engine and dimensions under Terrain export. The ZIP includes the engine heightmap, two GeoTIFF layers and an import guide. The separate GLB contains the surface coloured by height. Shadows, the pedestal, flag and contours appear only in the preview. Tiles never use private GPX files.')}</p>
+ </details>
  <section>
  <h3>${t('Ako preskúmať rez', 'Explore the section')}</h3>
  <p>${t('Prejdite po oranžovej čiare alebo grafe. Poloha, výška a sklon sa menia spolu. Tlačidlá s minimom a maximom vyberú krajné výšky. Voľne nad reliéfom ukážete výšku pod kurzorom. Mapu po priblížení presuňte ťahaním.', 'Move along the orange line or the chart. The marker, height and grade update together. Use the minimum and maximum buttons to jump to the extremes. Hover over the relief to probe a height. Drag the map to pan after zooming.')}</p>
@@ -177,6 +184,10 @@ export function openPanel(kind, grid, overlay) {
   } else {
     show(t('Ako pracovať s Kótou', 'Using Kóta'), help(), 'help');
     for (const detail of dialog.querySelectorAll('details')) detail.ontoggle = () => align();
+    if (kind === 'help' && !document.getElementById('tile-workspace').hidden) {
+      dialog.querySelector('#tile-help').open = true;
+      align(true);
+    }
     if (kind === 'sources') {
       const method = dialog.querySelector('#method');
       method.open = true;

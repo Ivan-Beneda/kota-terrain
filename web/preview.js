@@ -38,7 +38,8 @@ export function sectionInk({ path, selection, cursor }) {
 export function preview(canvas, mesh, angle = 21, tilt = 36, ink) {
   const W = canvas.width,
     H = canvas.height;
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const plate = mesh.plate;
+  const ctx = canvas.getContext('2d', { alpha: !!plate });
   const image = ctx.createImageData(W, H),
     rgb = image.data;
   const depth = new Float32Array(W * H).fill(-Infinity);
@@ -67,24 +68,33 @@ export function preview(canvas, mesh, angle = 21, tilt = 36, ink) {
     x1 = Math.max(x1, right);
     y0 = Math.min(y0, down);
     y1 = Math.max(y1, down);
+    if (plate) {
+      for (let c = 0; c < 3; c++) shades[k + c] = plate.ink[k + c];
+      continue;
+    }
     const light = Math.max(
       0.31,
       0.43 + 0.84 * (-0.52 * normals[k] + 0.69 * normals[k + 1] - 0.5 * normals[k + 2])
     );
-    for (let c = 0; c < 3; c++) shades[k + c] = gamma[colors[j + c]] * light + Math.max(0, 1 - light) * c * 9;
+    for (let c = 0; c < 3; c++)
+      shades[k + c] = gamma[colors[j + c]] * light + Math.max(0, 1 - light) * c * 9;
   }
-  const scale = Math.min((W * 0.956) / (x1 - x0), (H * 0.925) / (y1 - y0));
+  let scale = Math.min((W * 0.956) / (x1 - x0), (H * (plate ? 0.88 : 0.925)) / (y1 - y0));
+  if (plate) scale = plate.fit(canvas, points, (x0 + x1) / 2, (y0 + y1) / 2, scale);
   for (let k = 0; k < points.length; k += 3) {
     points[k] = W / 2 + (points[k] - (x0 + x1) / 2) * scale;
     points[k + 1] = H / 2 + (points[k + 1] - (y0 + y1) / 2) * scale;
   }
-  for (let q = 0; q < rgb.length; q += 4) {
-    rgb[q] = 238;
-    rgb[q + 1] = 239;
-    rgb[q + 2] = 230;
-    rgb[q + 3] = 255;
+  if (!plate) {
+    for (let q = 0; q < rgb.length; q += 4) {
+      rgb[q] = 238;
+      rgb[q + 1] = 239;
+      rgb[q + 2] = 230;
+      rgb[q + 3] = 255;
+    }
   }
-  const stride = (cols - 1) / mesh.step + 1;
+  const stride = ((mesh.tile?.n ?? cols) - 1) / mesh.step + 1;
+  const samples = plate ? new Int32Array(W * H).fill(-1) : null;
   for (let i = 0; i < indices.length; i += 3) {
     const a = indices[i] * 3,
       b = indices[i + 1] * 3,
@@ -103,6 +113,15 @@ export function preview(canvas, mesh, angle = 21, tilt = 36, ink) {
       bv = Math.floor(indices[i + 1] / stride) * mesh.step;
     const cu = (indices[i + 2] % stride) * mesh.step,
       cv = Math.floor(indices[i + 2] / stride) * mesh.step;
+    const wall = plate && i >= plate.surface;
+    const dzA = p[a + 1] - p[c + 1],
+      dzB = p[b + 1] - p[c + 1];
+    // Elevation change across one screen pixel, for even contour weights.
+    const delta =
+      plate && (wall || plate.lines)
+        ? Math.hypot((by - cy) * dzA + (cy - ay) * dzB, (cx - bx) * dzA + (ax - cx) * dzB) /
+          Math.abs(determinant)
+        : 0;
     const left = Math.ceil(Math.min(ax, bx, cx)),
       right = Math.floor(Math.max(ax, bx, cx));
     const top = Math.ceil(Math.min(ay, by, cy)),
@@ -119,6 +138,14 @@ export function preview(canvas, mesh, angle = 21, tilt = 36, ink) {
         depth[index] = z;
         for (let f = 0; f < 3; f++)
           rgb[index * 4 + f] = u * shades[a + f] + v * shades[b + f] + w * shades[c + f];
+        if (plate) {
+          samples[index] = wall
+            ? -1
+            : Math.round(u * au + v * bu + w * cu) +
+              mesh.tile.n * Math.round(u * av + v * bv + w * cv);
+          rgb[index * 4 + 3] = 255;
+          if (delta > 0) plate.contour(rgb, index * 4, u * dzA + v * dzB + p[c + 1], delta, wall);
+        }
         if (ink) {
           const column = Math.round(u * au + v * bu + w * cu);
           const row = Math.round(u * av + v * bv + w * cv);
@@ -131,4 +158,24 @@ export function preview(canvas, mesh, angle = 21, tilt = 36, ink) {
       }
   }
   ctx.putImageData(image, 0, 0);
+  if (!plate) return;
+  plate.shadow(ctx, points, W, H);
+  // Project a sample independently of the temporary interactive LOD.
+  return {
+    scale,
+    north: Math.atan2(-sa, st * ca),
+    pick(x, y) {
+      const col = Math.floor(x * W),
+        row = Math.floor(y * H);
+      if (col < 0 || row < 0 || col >= W || row >= H) return -1;
+      return samples[col + row * W];
+    },
+    project(x, y, z) {
+      const f = ca * z - sa * x;
+      const sx = W / 2 + (ca * x + sa * z - (x0 + x1) / 2) * scale;
+      const sy = H / 2 + (st * f - ct * y - (y0 + y1) / 2) * scale;
+      const hidden = depth[Math.round(sy) * W + Math.round(sx)] - (ct * f + st * y) > 5 / scale;
+      return { x: sx / W, y: sy / H, hidden };
+    },
+  };
 }

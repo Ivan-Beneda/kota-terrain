@@ -1,12 +1,24 @@
 # Kóta
 
-**Výškové profily Vysokých Tatier v slovenčine a angličtine.** Presuňte bod v grafe a nájdite ho na reliéfe. Nakreslite vlastný rez alebo otvorte lokálny záznam GPX. Výstupom môže byť tabuľka, terénna karta na A4 alebo priestorový model.
+**Výškové profily a 3D výrezy Vysokých Tatier v slovenčine a angličtine.** Presuňte bod v grafe a nájdite ho na reliéfe. Nakreslite vlastný rez, otvorte lokálny záznam GPX alebo pripravte terén do herného enginu.
 
 [Slovenské rozhranie](https://ivan-beneda.vezen.chatgpt.site/play/kota-terrain/?lang=sk) · [English interface](https://ivan-beneda.vezen.chatgpt.site/play/kota-terrain/?lang=en) · [Ukážkový GPX](docs/example.gpx) · [Mobil](docs/phone.webp) · [3D náhľad](docs/model.webp)
 
 ![Kóta s profilom medzi Kriváňom a Gerlachovským štítom, vrstvami reliéfu a čiarou rezu](docs/preview.webp)
 
 [DMR 5.0 © ÚGKK SR](https://www.skgeodesy.sk/geoportal/zbgis/lls/poskytovanie/) · [Geografické názvy © GKÚ Bratislava](https://www.skgeodesy.sk/geoportal-en/inspire/download-services/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kóta používa výrez, vybrané názvy, vlastné farby, tieňovanie, vrstevnice a odvodené profily.
+
+## Od reliéfu k hernej scéne
+
+V režime **3D výrez** si vyberte miesto, pripnite ho na porovnanie a presuňte rám o jednu spoločnú hranu. Na reliéfe môžete čítať výšku bodu aj jeho súradnice v scéne. Pri Popradskom plese má sklon pod 20° približne tretina vnútorných vzoriek. O jeden výrez na východ ich je pri rovnakom rozmere 12,7 %.
+
+- **Unreal Engine** používa mapu výšok PNG so 127, 253 alebo 505 vrcholmi na strane.
+- **Unity** dostane RAW so 129, 257 alebo 513 vzorkami na strane.
+- **GIS a Blender** môžu pracovať s dvojicou GeoTIFFov v balíku alebo so samostatným GLB. V návode sú uvedené rozmery, umiestnenie a výšky rohov.
+
+[Postup a mierka](docs/TILES.md) · [Porovnanie svahov](docs/slopes-1.1.webp) · [Export](docs/engine-1.1.webp) · [Mobil](docs/phone-tile-1.1.webp)
+
+![Výrez pri Gerlachovskom štíte, meranie výšky, rozdelenie sklonu a nastavenia pre Unreal Engine](docs/tile-1.1.webp)
 
 ## Vyskúšajte
 
@@ -33,11 +45,13 @@ Stačí Node.js 24 alebo novší. Spustenie webu nevyžaduje inštaláciu balík
 node server.mjs
 ```
 
-Otvorte [slovenskú verziu](http://127.0.0.1:4205/?lang=sk) alebo [anglickú verziu](http://127.0.0.1:4205/?lang=en). Premenná `PORT` mení lokálny port. Testy a nástroje na prípravu dát majú samostatné závislosti.
+Otvorte [3D výrez](http://127.0.0.1:4205/?view=tile&lang=sk), [slovenskú verziu](http://127.0.0.1:4205/?lang=sk) alebo [anglickú verziu](http://127.0.0.1:4205/?lang=en). Premenná `PORT` mení lokálny port. Testy a nástroje na prípravu dát majú samostatné závislosti.
 
 [Postup a licencie](docs/METHOD.md) · [Testy a reprodukcia](docs/TESTS.md)
 
 ## English
+
+**3D tile** adds a second workspace. Compare slope classes across two tiles, inspect sample positions in metres or scene units and export a fixed-scale 16-bit engine heightmap. The ZIP includes the selected Unreal PNG or Unity RAW, georeferenced height and slope rasters, and a guide with the actual scale, offsets and corner codes. Download the corresponding metric GLB separately. See [the tile guide and independent checks](docs/TILES.md). Use `?view=tile&lang=en` to open this mode directly.
 
 Kóta is a bilingual terrain profiler built around a real High Tatras elevation crop. Move along the profile, draw or edit a section, or inspect a local GPX. The map shows **terrain inclination in degrees**. The cursor reports **grade along the selected line in percent**. The horizontal distance and the sampled three-dimensional length are reported separately.
 

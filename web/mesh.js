@@ -1,5 +1,6 @@
 import { cols, rows, dx, dy } from './terrain.js';
 import { heights, tint } from './raster.js';
+import { placement, datum } from './tile.js';
 
 export const copyright =
   'DMR 5.0 © ÚGKK SR · High Tatras crop, decimetre quantisation, mesh and colours by Kóta · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · https://www.skgeodesy.sk/geoportal/zbgis/lls/poskytovanie/';
@@ -7,10 +8,12 @@ function linear(value) {
   const t = value / 255;
   return Math.round(255 * (t <= 0.04045 ? t / 12.92 : ((t + 0.055) / 1.055) ** 2.4));
 }
-export function geometry(grid, step = 4) {
-  if (![2, 4, 8].includes(step) || grid.length !== cols * rows) throw Error('mesh');
-  const width = (cols - 1) / step + 1,
-    height = (rows - 1) / step + 1;
+export function geometry(grid, step = 4, tile) {
+  if (grid.length !== cols * rows) throw Error('mesh');
+  if (tile ? ![1, 2].includes(step) : ![2, 4, 8].includes(step)) throw Error('mesh-step');
+  const center = tile ? placement(tile).centre : { x: (cols - 1) / 2, y: (rows - 1) / 2 };
+  const width = ((tile?.n ?? cols) - 1) / step + 1,
+    height = ((tile?.n ?? rows) - 1) / step + 1;
   const n = width * height;
   const positions = new Float32Array(3 * n),
     normals = new Float32Array(3 * n);
@@ -23,12 +26,12 @@ export function geometry(grid, step = 4) {
   for (let j = 0; j < height; j++)
     for (let i = 0; i < width; i++) {
       const p = j * width + i,
-        x = i * step,
-        y = j * step;
+        x = (tile?.x ?? 0) + i * step,
+        y = (tile?.y ?? 0) + j * step;
       const h = grid[x + y * cols] / 10;
-      positions[p * 3] = (x - (cols - 1) / 2) * dx;
-      positions[p * 3 + 1] = h - 900;
-      positions[p * 3 + 2] = (y - (rows - 1) / 2) * dy;
+      positions[p * 3] = (x - center.x) * dx;
+      positions[p * 3 + 1] = h - datum;
+      positions[p * 3 + 2] = (y - center.y) * dy;
       lowest = Math.min(lowest, positions[p * 3 + 1]);
       highest = Math.max(highest, positions[p * 3 + 1]);
       const l = Math.max(0, x - step),
@@ -58,6 +61,7 @@ export function geometry(grid, step = 4) {
     colors,
     indices,
     step,
+    tile: tile ? { x: tile.x, y: tile.y, n: tile.n } : null,
     min: [positions[0], lowest, positions[2]],
     max: [positions.at(-3), highest, positions.at(-1)],
   };
@@ -82,7 +86,8 @@ export function asGLB(mesh) {
     asset: { version: '2.0', generator: 'Kóta', copyright },
     scene: 0,
     scenes: [{ nodes: [0] }],
-    nodes: [{ mesh: 0, name: 'Vysoké Tatry · X east, Y elevation minus 900 m Bpv, Z south' }],
+    nodes: [{ mesh: 0, name: 'Vysoké Tatry · X east, Y elevation minus 900 m Bpv, Z south' +
+      (mesh.tile ? ' · tile ' + mesh.tile.x + ', ' + mesh.tile.y + ' · ' + mesh.tile.n : '') }],
     meshes: [
       { primitives: [{ attributes: { POSITION: 0, NORMAL: 1, COLOR_0: 2 }, indices: 3, material: 0 }] },
     ],

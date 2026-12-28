@@ -75,3 +75,24 @@ Four spherical distance comparisons covered ordinary, antimeridian and near-pola
 | Popradské pleso – Batizovské pleso | 485 | 3,861.463 | 4,385.430 | 1,059.281 | 676.681 |
 
 These figures are regression references for the chosen samples. Treat them as computational results, without inferring centimetre or millimetre field accuracy.
+
+
+## Kontrola 3D výrezov · 28. decembra 2026
+
+Kontrola prebehla na lokálnom serveri s priloženou mriežkou a vytvorenými GPX. Všetkých 27 testov prešlo. Pôvodný profil si zachoval 13 scenárov. Obe webové sady spolu vykonali 28 auditov axe bez nálezu v testovaných stavoch. Samostatný test importu do Blenderu potvrdil zhodu výšok na celej spoločnej hrane dvoch výrezov. Nastavenia Unity a Unreal Engine vychádzajú z dokumentácie a kontrol prevodu. Import priamo v týchto dvoch editoroch sme neskúšali.
+
+### Reproducing the tile checks
+
+With the dependencies above, run `npm test` and `npm run test:tiles`. The latter always starts its own loopback server. [The tile guide](TILES.md) includes the independent Python and Blender commands. Tests used Node 24.22.3, Edge 159.0.4402.78 on Windows, Blender 5.3.1 and Python 3.12 with Rasterio 1.5.2, GDAL 3.12.2, NumPy, Pillow and pyproj.
+
+| Check | Observed result |
+| --- | --- |
+| Regression | 27 passing Node tests, including all 18 existing ones. Nine tile tests exercise geometry, a known planar slope, exact shared edges, both engine encodings, ZIP CRCs, GeoTIFF values and Khronos validation for all six GLBs. |
+| Edge | The existing 13 profile scenarios and 18 axe audits passed. The tile suite added 10 axe audits and exercised SK/EN, direct entry, keyboard operation, touch, map and model dragging, invalid indices, adjoining tiles, comparison, A4 output, the import guide and 17 widths from 288 through 1,920 px. No uncaught browser errors or axe violations in those runs. Touch used browser emulation. |
+| Local data | The checked six ZIP downloads and six GLBs matched Node-generated buffers byte for byte. With a synthetic GPX loaded, the same ZIP and the same public print text were reproduced. No additional HTTP requests or entries in localStorage, sessionStorage or IndexedDB appeared during the checked export and profile-switch sequence. A draft section survived a round trip. |
+| Independent GIS | Seven real ZIPs from Edge covered all six dimensions around Popradské pleso plus the adjacent eastern 253 tile. All 745,031 engine codes decoded to the original decimetres. Rasterio read both layers as point data, including the 8353 and 8357 CRS components on the elevation band. Corner centres matched analytic grid positions within 0.00000001 m. |
+| Slopes | Independent NumPy differences on integer decimetres agreed within 0.000003814° for 736,911 interior angles. Recomputing with GDALDEMProcessing on the exported Float32 metre elevations using Horn and scale 1 differed by at most 0.001810°. 25 classifications crossed a 10° boundary. The input and arithmetic precision differ. The app bins the exported slope samples directly. |
+| 3D | Blender imported the corresponding seven GLBs. All 745,031 transformed vertices were checked, with a maximum numerical difference below 0.000061 m from the source model. At columns 738 and 990 and row 185, all 253 heights matched along the shared line. The largest horizontal seam difference was below 0.000007 m after applying double-precision centre offsets. |
+| Packaging | Only the existing public terrain raster is loaded. Its SHA-256 remains `09cf726f9adaf6c174af106cf623e844f29a597ca384c24ec4c10bb2b072ae74`. The tested largest Slovak ZIP occupied 2,628,513 bytes, the corresponding separate GLB 13,661,632 bytes. Files are created in page memory on request. |
+
+These tolerances describe calculations and serialization. They do not measure real-world precision. Neither automated accessibility audits nor browser emulation establish screen-reader or physical-device compatibility. No Unity or Unreal editor import was performed for this release. The source archive was not downloaded again.

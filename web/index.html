@@ -8,6 +8,7 @@
     <title>Kóta · Profil terénu</title>
     <link rel="icon" href="./kota.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./kota.css" />
+    <link rel="stylesheet" href="./tile.css" />
     <script type="module" src="./app.js"></script>
   </head>
   <body>
@@ -16,7 +17,14 @@
         <header>
           <div class="bar wrap">
             <h1><img src="./kota.svg" width="46" height="40" alt="" />Kóta</h1>
-            <span class="subtitle" data-en="Terrain profiles">Profily terénu</span>
+            <div class="modes" role="group" data-label="Pracovný režim|Workspace">
+              <button id="mode-profile" data-icon="profile" aria-pressed="true" aria-controls="workspace" disabled>
+                <span data-en="Profiles">Profily</span>
+              </button>
+              <button id="mode-tile" data-icon="cube" aria-pressed="false" aria-controls="tile-workspace" disabled>
+                <span data-en="3D tile">3D výrez</span>
+              </button>
+            </div>
             <button id="help" class="quiet" data-icon="help" data-label="Pomoc a zdroje|Help and sources">
               <span data-en="Help">Pomoc</span>
             </button>
@@ -27,6 +35,9 @@
             <input type="file" id="file" accept=".gpx,application/gpx+xml" hidden />
             <button id="open" class="gold" data-icon="open" disabled>
               <span data-en="Open GPX">Otvoriť GPX</span>
+            </button>
+            <button id="tile-quick" class="gold" data-icon="download" hidden>
+              <span>Export</span>
             </button>
           </div>
         </header>
@@ -244,6 +255,116 @@
                 Pri meraní Enter posunie bližší okraj výberu, Escape obnoví celý rez.
               </p>
             </section>
+          </div>
+          <div id="tile-workspace" hidden>
+            <section id="tile-plate" data-label="Trojrozmerný výrez|3D terrain tile">
+              <div class="tile-inks" role="group" data-label="Vzhľad modelu|Model shading">
+                <button id="tile-relief" aria-pressed="true" data-icon="peaks"><span data-en="Relief">Reliéf</span></button>
+                <button id="tile-slope" aria-pressed="false" data-icon="slope"><span data-en="Slope">Sklon</span></button>
+                <label><input id="tile-lines" type="checkbox" checked /> <span data-en="100 m contours">Vrstevnice 100 m</span></label>
+              </div>
+              <div class="tile-stage">
+                <canvas id="tile-block" tabindex="0" role="application" aria-describedby="tile-block-help tile-keys" data-label="Otočný model terénu|Rotating terrain model"></canvas>
+                <canvas id="tile-marks" aria-hidden="true"></canvas>
+                <div class="tile-id"><b id="tile-title"></b><span id="tile-dim"></span></div>
+                <div id="tile-scale" aria-hidden="true"><canvas id="tile-ruler"></canvas></div>
+                <span id="tile-code"></span>
+              </div>
+              <p id="tile-block-help" data-en="Drag to rotate. Tap a point to read its elevation.">Ťahaním otáčate, dotykom zistíte výšku bodu.</p>
+              <p class="sr" id="tile-keys" data-en="Arrows turn and tilt. Shift and arrows move the flag. Home resets the view. End looks straight down.">Šípky menia pohľad. Shift a šípky posúvajú vlajku. Home obnoví pohľad. End zobrazí pôdorys.</p>
+              <div class="tile-camera">
+                <label><span data-en="Turn">Otočenie</span> <input type="range" id="tile-turn" min="-180" max="180" value="28" /><span id="tile-bearing"></span></label>
+                <label><span data-en="Tilt">Náklon</span> <input type="range" id="tile-tilt" min="12" max="90" value="34" /><span id="tile-alt"></span></label>
+                <button id="tile-top" data-en="Top">Zhora</button>
+                <button id="tile-reset" data-icon="undo" data-label="Pôvodný pohľad|Reset view"></button>
+              </div>
+              <section class="tile-sample" data-label="Výška a poloha bodu|Sample height and position">
+                <div class="tile-spot">
+                  <strong id="tile-height"></strong>
+                  <span id="tile-grade"></span>
+                  <button id="tile-low" data-label="Min · najnižší bod|Min · lowest point">Min</button>
+                  <button id="tile-centre" data-icon="focus" data-label="Stred výrezu|Tile centre"></button>
+                  <button id="tile-high" data-label="Max · najvyšší bod|Max · highest point">Max</button>
+                </div>
+                <p id="tile-coords"></p><p id="tile-engine-point"></p>
+              </section>
+            </section>
+            <section id="tile-area" aria-labelledby="tile-region">
+              <h2 id="tile-region" data-en="High Tatras">Vysoké Tatry</h2>
+              <select id="tile-place" data-label="Poloha výrezu|Tile location"></select>
+              <canvas id="tile-map" tabindex="0" role="application" aria-describedby="tile-map-help" data-label="Umiestniť výrez|Position tile"></canvas>
+              <p id="tile-map-help" data-en="Tap the map or move with the arrow keys. Hold Shift for 16 steps.">Ťuknite na mapu alebo použite šípky. Shift zrýchli posun na 16 krokov.</p>
+              <form id="tile-offset" novalidate>
+                <label><span data-en="Column">Stĺpec</span> <input id="tile-x" type="number" step="1" min="0" inputmode="numeric" required autocomplete="off" /></label>
+                <label><span data-en="Row">Riadok</span> <input id="tile-y" type="number" step="1" min="0" inputmode="numeric" required autocomplete="off" /></label>
+                <button type="submit" id="tile-apply" data-en="Go">Presunúť</button>
+                <p id="tile-invalid" role="alert"></p>
+              </form>
+              <div class="tile-adjacent" role="group" data-label="Susedný výrez so spoločnou hranou|Adjacent tile with a shared edge">
+                <span data-en="Adjacent tile">Susedný výrez</span>
+                <button id="tile-west" data-icon="prev" data-label="Na západ|West"></button>
+                <button id="tile-north" data-icon="rise" data-label="Na sever|North"></button>
+                <button id="tile-south" data-icon="fall" data-label="Na juh|South"></button>
+                <button id="tile-east" data-icon="next" data-label="Na východ|East"></button>
+              </div>
+              <dl class="tile-facts">
+                <div><dt data-en="Minimum">Minimum</dt><dd id="tile-min"></dd></div>
+                <div><dt data-en="Maximum">Maximum</dt><dd id="tile-max"></dd></div>
+                <div><dt data-en="Relief">Rozdiel</dt><dd id="tile-span"></dd></div>
+                <div><dt data-en="Plan area">Pôdorys</dt><dd id="tile-area-size"></dd></div>
+              </dl>
+            </section>
+            <section id="tile-report" aria-labelledby="tile-slopes">
+              <h2 id="tile-slopes" data-en="Slope distribution">Sklon terénu</h2>
+              <div class="tile-threshold">
+                <label for="tile-limit" data-en="Share below">Podiel pod</label>
+                <select id="tile-limit"></select>
+                <strong id="tile-share"></strong>
+              </div>
+              <div id="tile-bars"></div>
+              <p id="tile-average"></p>
+              <div class="tile-compare">
+                <button id="tile-pin" data-icon="plus"><span data-en="Pin for comparison">Pridať na porovnanie</span></button>
+                <div id="tile-baseline" hidden>
+                  <div><b id="tile-pin-name"></b>
+                    <button id="tile-unpin" data-icon="x" data-label="Ukončiť porovnanie|Clear comparison"></button>
+                  </div>
+                  <p id="tile-delta"></p>
+                  <button id="tile-swap" data-icon="arrow"><span data-en="Swap tiles">Vymeniť výrezy</span></button>
+                </div>
+              </div>
+              <p id="tile-method" data-en="Horn 3 × 3. Percentages use samples inside the boundary. The outer row and column on each side are excluded.">Horn 3 × 3. Podiely vychádzajú zo vzoriek vnútri výrezu. Krajný riadok a stĺpec na každej strane sa vynechávajú.</p>
+            </section>
+            <section id="tile-package" aria-labelledby="tile-exports">
+              <div>
+                <div class="tile-remaining">
+                  <h2 id="tile-exports" data-en="Terrain export">Export terénu</h2>
+                  <button id="tile-back" data-icon="rise"><span data-en="View tile">Na výrez</span></button>
+                </div>
+                <div class="tile-targets">
+                  <select id="tile-engine" data-label="Cieľový nástroj|Target engine"><option value="unreal">Unreal Engine</option><option value="unity">Unity</option></select>
+                  <select id="tile-size" data-label="Počet vrcholov|Vertex dimensions"></select>
+                </div>
+              </div>
+              <div class="tile-import">
+                <strong id="tile-format"></strong>
+                <p id="tile-scale-settings"></p>
+                <p id="tile-position"></p>
+              </div>
+              <div class="tile-download">
+                <button id="tile-print" data-icon="print" data-label="Vytlačiť výrez|Print tile"></button>
+                <button id="tile-glb" data-icon="cube" data-label="Stiahnuť výrez GLB|Download tile GLB">GLB</button>
+                <button id="tile-zip" class="primary" data-icon="download"><span data-en="Download ZIP">Stiahnuť ZIP</span></button>
+                <span id="tile-hint" data-en="ZIP includes the heightmap, two GeoTIFFs and an import guide.">ZIP obsahuje mapu výšok, dva GeoTIFFy a postup importu.</span>
+                <span id="tile-result" hidden></span>
+              </div>
+              <details id="tile-details">
+                <summary data-en="Scale, coordinates and file formats">Mierka, súradnice a formáty súborov</summary>
+                <pre id="tile-readme"></pre>
+              </details>
+            </section>
+            <div class="sr" id="tile-live" role="status" aria-atomic="true"></div>
+            <p id="tile-alert" role="alert"></p>
           </div>
           <footer>
             <span id="credits"

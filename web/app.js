@@ -7,6 +7,7 @@ import { paintChart, paintProbe } from './chart.js';
 import { slopeAt } from './raster.js';
 import { t, num, distance, switchLanguage } from './lang.js';
 import { attachIcons } from './icons.js';
+import { createTileDesk } from './tile-ui.js';
 import { csvPanel, openPanel, printCard } from './panels.js';
 
 const $ = (id) => document.getElementById(id);
@@ -44,6 +45,7 @@ let noticeTimer,
   drawId = 0,
   busy = false;
 
+let tileDesk, inTile = false;
 let selection = null, startOnChart = null;
 const measureUI = measurements({
   cursor: () => d,
@@ -656,8 +658,9 @@ function graphMove(e) {
 }
 
 async function importFile(file) {
-  if (!active || edit || busy || $('dialog').open) return;
+  if (!active || inTile || edit || busy || $('dialog').open) return;
   busy = true;
+  $('mode-tile').disabled = true;
   $('open').disabled = true;
   try {
     const list = await readLocalFile(file);
@@ -687,6 +690,7 @@ async function importFile(file) {
     report(e);
   } finally {
     busy = false;
+    $('mode-tile').disabled = false;
     $('open').disabled = !!edit;
   }
 }
@@ -698,16 +702,45 @@ function forget() {
   announce(t('Súbor GPX je zatvorený.', 'GPX file closed.'));
   $('path').focus({ preventScroll: true });
 }
+function switchMode(tile) {
+  if (!active || busy) return;
+  inTile = tile;
+  workspace.hidden = tile;
+  $('tile-workspace').hidden = !tile;
+  $('open').hidden = tile;
+  $('tile-quick').hidden = !tile;
+  $('mode-profile').setAttribute('aria-pressed', String(!tile));
+  $('mode-tile').setAttribute('aria-pressed', String(tile));
+  $('drop').hidden = true;
+  $('speak').textContent = '';
+  announce('');
+  // No navigation while changing workspaces. Replacing the URL here
+  // would cause Edge to revalidate the favicon on every switch.
+  if (tile) {
+    tileDesk ??= createTileDesk(grid, layers.relief);
+    tileDesk.refresh();
+  } else {
+    switchLanguage();
+    refresh();
+  }
+  frame();
+}
+
 function language(key) {
   switchLanguage(key);
   const url = new URL(location.href);
   url.searchParams.set('lang', key);
+  if (inTile) url.searchParams.set('view', 'tile');
+  else if (url.searchParams.get('view') === 'tile') url.searchParams.delete('view');
   history.replaceState(null, '', url);
   if (document.body.dataset.ready === 'error') loadError();
   else announce('');
-  if (active) refresh();
+  if (inTile) tileDesk.refresh();
+  else if (active) refresh();
 }
 function events() {
+  $('mode-tile').onclick = () => switchMode(true);
+  $('mode-profile').onclick = () => switchMode(false);
   for (const key of ['sk', 'en']) $(key).onclick = () => language(key);
   for (const key of ['help', 'sources']) $(key).onclick = () => openPanel(key, grid);
   $('model').onclick = () => {
@@ -745,13 +778,14 @@ function events() {
   $('undo').onclick = undo;
   $('csv').onclick = () => csvPanel(selection ?? profile);
   $('print').onclick = () => window.print();
-  window.addEventListener('beforeprint', () =>
+  window.addEventListener('beforeprint', () => {
+    if (inTile) return tileDesk.print($('paper'));
     printCard(
       active ? options() : null,
       profile,
       edit ? t('Rozpracovaný rez', 'Draft section') : active ? pathLabel(active) : ''
-    )
-  );
+    );
+  });
   window.addEventListener('afterprint', () => {
     $('paper').replaceChildren();
     redraw();
@@ -766,7 +800,7 @@ function events() {
   window.addEventListener('dragenter', (e) => {
     e.preventDefault();
     enters++;
-    if (!edit && active && e.dataTransfer.types.includes('Files') && !$('dialog').open)
+    if (!inTile && !edit && active && e.dataTransfer.types.includes('Files') && !$('dialog').open)
       $('drop').hidden = false;
   });
   window.addEventListener('dragover', (e) => e.preventDefault());
@@ -780,6 +814,7 @@ function events() {
     e.preventDefault();
     enters = 0;
     $('drop').hidden = true;
+    if (inTile) return;
     const files = e.dataTransfer.files;
     if (files.length === 1) importFile(files[0]);
     else if (files.length) announce(t('Vyberte jeden súbor GPX.', 'Choose a single GPX file.'), true);
@@ -827,7 +862,7 @@ function events() {
   $('lowest').onclick = () => position((selection ?? profile).low.d, true);
   $('highest').onclick = () => position((selection ?? profile).high.d, true);
   window.addEventListener('keydown', (e) => {
-    if (!edit || $('dialog').open) return;
+    if (inTile || !edit || $('dialog').open) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       cancel();
@@ -887,6 +922,8 @@ async function start() {
     show(preset(0));
     await document.fonts.ready;
     draw();
+    $('mode-profile').disabled = $('mode-tile').disabled = false;
+    if (new URL(location.href).searchParams.get('view') === 'tile') switchMode(true);
     document.body.dataset.ready = 'true';
     frame();
   } catch {
